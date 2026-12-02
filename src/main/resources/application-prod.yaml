@@ -1,0 +1,52 @@
+# ==============================================================================
+# Production profile configuration (`SPRING_PROFILES_ACTIVE=prod`).
+# Enforces a strict fail-fast policy: required environment variables have no
+# insecure defaults, Swagger is disabled, cookies require HTTPS, and Actuator
+# hides internal health details.
+# ==============================================================================
+
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  flyway:
+    enabled: true
+    baseline-on-migrate: false
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+
+server:
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        secure: true
+        same-site: lax
+
+nextloot:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS}
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+      group:
+        readiness:
+          include: readinessState, db
+  endpoints:
+    web:
+      exposure:
+        include: health, metrics, prometheus
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
