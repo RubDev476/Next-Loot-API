@@ -23,18 +23,31 @@ spring:
       ddl-auto: validate
   servlet:
     multipart:
-      max-file-size: 5MB
-      max-request-size: 6MB
+      # Hard container ceiling to stop DoS uploads; the 5 MB business cap is enforced cleanly
+      # in ImageMagicBytesValidator so browsers receive a JSON 413 instead of a mid-stream TCP reset.
+      max-file-size: 15MB
+      max-request-size: 16MB
 
 server:
   port: ${SERVER_PORT:8080}
   # Honor reverse-proxy headers (X-Forwarded-For, X-Forwarded-Proto, X-Forwarded-Host).
   forward-headers-strategy: framework
+  tomcat:
+    # Bounded swallow cap (default is 2MB) so oversized uploads (5MB..20MB) receive a clean
+    # JSON 413 ApiResponse instead of an abrupt TCP connection reset ("Failed to fetch" in browsers),
+    # while still dropping huge DoS payloads (>20MB) per OWASP API4.
+    max-swallow-size: 20MB
 
 # Custom application properties
 nextloot:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  cloudinary:
+    # Leave blank in dev to activate the Unsplash placeholder fallback automatically
+    cloud-name: ${CLOUDINARY_CLOUD_NAME:}
+    api-key: ${CLOUDINARY_API_KEY:}
+    api-secret: ${CLOUDINARY_API_SECRET:}
+    folder: ${CLOUDINARY_FOLDER:nextloot}
 
 # Observability: Actuator health probes (liveness/readiness with DB check) + Prometheus
 management:

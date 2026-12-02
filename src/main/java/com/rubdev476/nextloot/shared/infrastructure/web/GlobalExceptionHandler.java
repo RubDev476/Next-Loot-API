@@ -3,6 +3,7 @@ package com.rubdev476.nextloot.shared.infrastructure.web;
 import com.rubdev476.nextloot.shared.domain.BadRequestException;
 import com.rubdev476.nextloot.shared.domain.ConflictException;
 import com.rubdev476.nextloot.shared.domain.ForbiddenOperationException;
+import com.rubdev476.nextloot.shared.domain.PayloadTooLargeException;
 import com.rubdev476.nextloot.shared.domain.ResourceNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
@@ -12,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.LinkedHashMap;
@@ -221,6 +224,56 @@ public class GlobalExceptionHandler {
                 "El cuerpo de la petición JSON no es válido o contiene valores no permitidos",
                 request
         );
+    }
+
+    /**
+     * Handles missing multipart file parts in {@code multipart/form-data} endpoints.
+     *
+     * @param ex      missing part exception.
+     * @param request current HTTP request.
+     * @return HTTP 400 Bad Request identifying the missing multipart part.
+     */
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<ApiResponse<Object>> handleMissingPart(
+            MissingServletRequestPartException ex,
+            HttpServletRequest request
+    ) {
+        String message = "Falta la parte obligatoria '" + ex.getRequestPartName() + "' en la petición";
+        return build(HttpStatus.BAD_REQUEST, message, request);
+    }
+
+    /**
+     * Handles requests sent with an unsupported {@code Content-Type} header.
+     *
+     * @param ex      unsupported media type exception.
+     * @param request current HTTP request.
+     * @return HTTP 415 Unsupported Media Type with a Spanish message.
+     */
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ApiResponse<Object>> handleUnsupportedMediaType(
+            HttpMediaTypeNotSupportedException ex,
+            HttpServletRequest request
+    ) {
+        return build(
+                HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                "Tipo de contenido no soportado para esta petición",
+                request
+        );
+    }
+
+    /**
+     * Handles {@link PayloadTooLargeException} raised by domain/storage size validation (5 MB cap).
+     *
+     * @param ex      payload-too-large domain exception.
+     * @param request current HTTP request.
+     * @return HTTP 413 Content Too Large with the domain message.
+     */
+    @ExceptionHandler(PayloadTooLargeException.class)
+    public ResponseEntity<ApiResponse<Object>> handlePayloadTooLarge(
+            PayloadTooLargeException ex,
+            HttpServletRequest request
+    ) {
+        return build(HttpStatus.CONTENT_TOO_LARGE, ex.getMessage(), request);
     }
 
     /**

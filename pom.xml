@@ -19,6 +19,7 @@
     <properties>
         <java.version>25</java.version>
         <springdoc.version>3.1.0</springdoc.version>
+        <cloudinary.version>2.3.2</cloudinary.version>
     </properties>
 
     <dependencies>
@@ -66,6 +67,13 @@
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
             <version>${springdoc.version}</version>
+        </dependency>
+
+        <!-- Image Storage: Cloudinary SDK (optional at runtime via Strategy + Fallback) -->
+        <dependency>
+            <groupId>com.cloudinary</groupId>
+            <artifactId>cloudinary-http5</artifactId>
+            <version>${cloudinary.version}</version>
         </dependency>
 
         <!-- Boilerplate Reduction -->
