@@ -53,5 +53,22 @@ services:
       retries: 12
       start_period: 25s
 
+  # On-demand lightweight web DB viewer (excluded from default `docker compose up -d`).
+  # Start only when needed: `docker compose --profile tools up -d adminer`
+  adminer:
+    image: adminer:4
+    container_name: nextloot-adminer
+    profiles:
+      - tools
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres
+      ADMINER_DESIGN: nette
+    ports:
+      - "${ADMINER_PORT:-8081}:8080"
+
 volumes:
   nextloot_postgres_data:
