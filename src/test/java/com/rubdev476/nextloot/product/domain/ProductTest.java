@@ -100,13 +100,13 @@ class ProductTest {
     @Test
     void searchCriteria_enforcesPaginationCapAndValidPriceRange() {
         assertThatThrownBy(() -> new ProductSearchCriteria(
-                null, null, null, null, null, null, "newest", 0, 51
+                null, null, null, null, null, "newest", 0, 51
         ))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("50");
 
         assertThatThrownBy(() -> new ProductSearchCriteria(
-                null, null, new BigDecimal("500"), new BigDecimal("100"), null, null, "newest", 0, 12
+                null, null, new BigDecimal("500"), new BigDecimal("100"), null, "newest", 0, 12
         ))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("precio mínimo");

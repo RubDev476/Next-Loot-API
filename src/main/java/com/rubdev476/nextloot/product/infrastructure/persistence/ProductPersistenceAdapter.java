@@ -100,7 +100,8 @@ public class ProductPersistenceAdapter implements ProductRepositoryPort {
     }
 
     /**
-     * Builds parameterized JPA Criteria predicates over active ({@code deleted_at IS NULL}) products.
+     * Builds parameterized JPA Criteria predicates over active ({@code deleted_at IS NULL})
+     * and {@link ProductAvailability#DISPONIBLE} public catalog products.
      *
      * @param criteria validated catalog search criteria.
      * @return composed {@link Specification}.
@@ -109,6 +110,7 @@ public class ProductPersistenceAdapter implements ProductRepositoryPort {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             predicates.add(cb.isNull(root.get("deletedAt")));
+            predicates.add(cb.equal(root.get("availability"), ProductAvailability.DISPONIBLE));
 
             if (criteria.query() != null) {
                 String pattern = "%" + criteria.query().toLowerCase() + "%";
@@ -125,9 +127,6 @@ public class ProductPersistenceAdapter implements ProductRepositoryPort {
             }
             if (criteria.maxPrice() != null) {
                 predicates.add(cb.lessThanOrEqualTo(root.get("price"), criteria.maxPrice()));
-            }
-            if (criteria.availability() != null) {
-                predicates.add(cb.equal(root.get("availability"), criteria.availability()));
             }
             if (criteria.sellerId() != null) {
                 predicates.add(cb.equal(root.get("sellerId"), criteria.sellerId()));

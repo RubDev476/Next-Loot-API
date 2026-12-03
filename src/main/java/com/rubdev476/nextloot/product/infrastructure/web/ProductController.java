@@ -96,25 +96,24 @@ public class ProductController {
 
     /**
      * Searches the public marketplace catalog with dynamic PostgreSQL filtering, whitelisted sorting,
-     * and bounded pagination ({@code size <= 50}).
+     * and bounded pagination ({@code size <= 50}). Always returns only {@code DISPONIBLE} listings.
      *
-     * @param q            optional free-text keyword matched against name, description, and location.
-     * @param category     optional hardware category.
-     * @param minPrice     optional minimum price filter.
-     * @param maxPrice     optional maximum price filter.
-     * @param availability optional availability filter.
-     * @param sellerId     optional seller UUID filter.
-     * @param sort         whitelisted sort token ({@code newest}, {@code oldest}, {@code price_asc}, {@code price_desc}).
-     * @param page         zero-based page index.
-     * @param size         page size (max 50).
-     * @param request      HTTP servlet request.
+     * @param q        optional free-text keyword matched against name, description, and location.
+     * @param category optional hardware category.
+     * @param minPrice optional minimum price filter.
+     * @param maxPrice optional maximum price filter.
+     * @param sellerId optional seller UUID filter.
+     * @param sort     whitelisted sort token ({@code newest}, {@code oldest}, {@code price_asc}, {@code price_desc}).
+     * @param page     zero-based page index.
+     * @param size     page size (max 50).
+     * @param request  HTTP servlet request.
      * @return standardized {@link ApiResponse} wrapping {@link PageResponse} of {@link ProductView}.
      */
     @GetMapping("/products")
     @Operation(
             summary = "Explorar catálogo público de productos",
-            description = "Catálogo paginado (máx. 50 por página) con filtros dinámicos en PostgreSQL por texto, "
-                    + "categoría, rango de precio, disponibilidad, vendedor y ordenamiento seguro."
+            description = "Catálogo paginado (máx. 50 por página) mostrando solo artículos DISPONIBLES, con filtros "
+                    + "dinámicos en PostgreSQL por texto, categoría, rango de precio, vendedor y ordenamiento seguro."
     )
     public ResponseEntity<ApiResponse<PageResponse<ProductView>>> searchProducts(
             @Parameter(description = "Búsqueda por nombre, descripción o ubicación", example = "RTX")
@@ -125,8 +124,6 @@ public class ProductController {
             @RequestParam(required = false) BigDecimal minPrice,
             @Parameter(description = "Precio máximo en USD", example = "1000")
             @RequestParam(required = false) BigDecimal maxPrice,
-            @Parameter(description = "Estado de disponibilidad")
-            @RequestParam(required = false) ProductAvailability availability,
             @Parameter(description = "Filtrar por UUID de vendedor")
             @RequestParam(required = false) UUID sellerId,
             @Parameter(description = "Orden: newest, oldest, price_asc, price_desc", example = "newest")
@@ -138,7 +135,7 @@ public class ProductController {
             HttpServletRequest request
     ) {
         ProductSearchCriteria criteria = new ProductSearchCriteria(
-                q, category, minPrice, maxPrice, availability, sellerId, sort, page, size
+                q, category, minPrice, maxPrice, sellerId, sort, page, size
         );
         PageResponse<ProductView> results = searchProductsUseCase.searchPublicCatalog(criteria);
         return ResponseEntity.ok(ApiResponse.ok(

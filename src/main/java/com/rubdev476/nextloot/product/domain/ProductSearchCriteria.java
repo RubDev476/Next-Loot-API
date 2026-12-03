@@ -8,25 +8,25 @@ import java.util.UUID;
 /**
  * Immutable Value Object (Java {@code record}) encapsulating public marketplace catalog
  * filters, sorting, and bounded pagination parameters.
+ * The public catalog always displays only {@link ProductAvailability#DISPONIBLE} listings
+ * (unavailable items remain accessible via direct product detail or owner inventory endpoints).
  * Enforces OWASP API4 resource-consumption caps ({@code size} bounded to {@value #MAX_PAGE_SIZE})
  * and valid price bounds ({@code minPrice <= maxPrice}).
  *
- * @param query        optional free-text keyword matched against name, description, and location.
- * @param category     optional hardware category filter.
- * @param minPrice     optional inclusive minimum price filter.
- * @param maxPrice     optional inclusive maximum price filter.
- * @param availability optional availability status filter.
- * @param sellerId     optional seller UUID filter.
- * @param sort         optional whitelisted sort option ({@code newest}, {@code price_asc}, {@code price_desc}).
- * @param page         zero-based page number ({@code >= 0}).
- * @param size         page size ({@code 1..50}, defaults to {@value #DEFAULT_PAGE_SIZE}).
+ * @param query    optional free-text keyword matched against name, description, and location.
+ * @param category optional hardware category filter.
+ * @param minPrice optional inclusive minimum price filter.
+ * @param maxPrice optional inclusive maximum price filter.
+ * @param sellerId optional seller UUID filter.
+ * @param sort     optional whitelisted sort option ({@code newest}, {@code oldest}, {@code price_asc}, {@code price_desc}).
+ * @param page     zero-based page number ({@code >= 0}).
+ * @param size     page size ({@code 1..50}, defaults to {@value #DEFAULT_PAGE_SIZE}).
  */
 public record ProductSearchCriteria(
         String query,
         ProductCategory category,
         BigDecimal minPrice,
         BigDecimal maxPrice,
-        ProductAvailability availability,
         UUID sellerId,
         String sort,
         int page,
