@@ -42,6 +42,30 @@ server:
 nextloot:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  security:
+    jwt:
+      # Safe development-only default (minimum 32 bytes for HS256). Overridden with fail-fast in prod.
+      secret: ${JWT_SECRET:dev-only-nextloot-jwt-signing-secret-minimum-32-bytes-long-2026}
+      issuer: ${JWT_ISSUER:nextloot-api}
+      access-token-ttl-minutes: ${JWT_ACCESS_TTL_MINUTES:15}
+      refresh-token-ttl-days: ${JWT_REFRESH_TTL_DAYS:7}
+    cookie:
+      name: nextloot_refresh_token
+      # False in local HTTP dev so Swagger/localhost send the HttpOnly cookie; strictly true in prod.
+      secure: ${COOKIE_SECURE:false}
+      same-site: ${COOKIE_SAME_SITE:Lax}
+    rate-limit:
+      api:
+        capacity: ${RATE_LIMIT_API_CAPACITY:60}
+        refill-tokens: ${RATE_LIMIT_API_REFILL_TOKENS:30}
+        refill-minutes: ${RATE_LIMIT_API_REFILL_MINUTES:1}
+      auth:
+        capacity: ${RATE_LIMIT_AUTH_CAPACITY:15}
+        refill-tokens: ${RATE_LIMIT_AUTH_REFILL_TOKENS:5}
+        refill-minutes: ${RATE_LIMIT_AUTH_REFILL_MINUTES:1}
+    observability:
+      # Public in dev for quick inspection; restricted to ROLE_ADMIN in prod.
+      metrics-public: ${METRICS_PUBLIC:true}
   cloudinary:
     # Leave blank in dev to activate the Unsplash placeholder fallback automatically
     cloud-name: ${CLOUDINARY_CLOUD_NAME:}

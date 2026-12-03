@@ -5,6 +5,7 @@ import com.rubdev476.nextloot.shared.domain.ConflictException;
 import com.rubdev476.nextloot.shared.domain.ForbiddenOperationException;
 import com.rubdev476.nextloot.shared.domain.PayloadTooLargeException;
 import com.rubdev476.nextloot.shared.domain.ResourceNotFoundException;
+import com.rubdev476.nextloot.shared.domain.UnauthorizedException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
@@ -51,6 +52,22 @@ public class GlobalExceptionHandler {
             HttpServletRequest request
     ) {
         return build(HttpStatus.NOT_FOUND, ex.getMessage(), request);
+    }
+
+    /**
+     * Handles {@link UnauthorizedException} raised when authentication is missing, invalid,
+     * expired, or revoked (including refresh-token reuse detection).
+     *
+     * @param ex      unauthorized domain exception.
+     * @param request current HTTP request.
+     * @return HTTP 401 Unauthorized with a standardized {@link ApiResponse}.
+     */
+    @ExceptionHandler(UnauthorizedException.class)
+    public ResponseEntity<ApiResponse<Object>> handleUnauthorized(
+            UnauthorizedException ex,
+            HttpServletRequest request
+    ) {
+        return build(HttpStatus.UNAUTHORIZED, ex.getMessage(), request);
     }
 
     /**

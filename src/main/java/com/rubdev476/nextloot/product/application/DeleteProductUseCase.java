@@ -4,6 +4,8 @@ import com.rubdev476.nextloot.product.domain.Product;
 import com.rubdev476.nextloot.product.domain.ProductRepositoryPort;
 import com.rubdev476.nextloot.shared.domain.ForbiddenOperationException;
 import com.rubdev476.nextloot.shared.domain.ResourceNotFoundException;
+import com.rubdev476.nextloot.shared.domain.SecurityAuditEventType;
+import com.rubdev476.nextloot.shared.domain.SecurityAuditPort;
 import com.rubdev476.nextloot.shared.infrastructure.observability.BusinessMetrics;
 import com.rubdev476.nextloot.user.domain.User;
 import com.rubdev476.nextloot.user.domain.UserRepositoryPort;
@@ -27,6 +29,7 @@ public class DeleteProductUseCase {
     private final ProductRepositoryPort productRepository;
     private final UserRepositoryPort userRepository;
     private final BusinessMetrics businessMetrics;
+    private final SecurityAuditPort securityAuditPort;
 
     /**
      * Creates the use case with constructor-injected ports and observability facade.
@@ -34,15 +37,18 @@ public class DeleteProductUseCase {
      * @param productRepository outbound product repository port.
      * @param userRepository    outbound user repository port.
      * @param businessMetrics   Micrometer business &amp; security counter facade.
+     * @param securityAuditPort outbound security audit port for recording BOLA violations.
      */
     public DeleteProductUseCase(
             ProductRepositoryPort productRepository,
             UserRepositoryPort userRepository,
-            BusinessMetrics businessMetrics
+            BusinessMetrics businessMetrics,
+            SecurityAuditPort securityAuditPort
     ) {
         this.productRepository = productRepository;
         this.userRepository = userRepository;
         this.businessMetrics = businessMetrics;
+        this.securityAuditPort = securityAuditPort;
     }
 
     /**
@@ -65,6 +71,12 @@ public class DeleteProductUseCase {
             product.markDeleted(actor.getId());
         } catch (ForbiddenOperationException ex) {
             businessMetrics.recordBolaBlocked();
+            securityAuditPort.record(
+                    actor.getId(),
+                    SecurityAuditEventType.OWNERSHIP_VIOLATION,
+                    null,
+                    "Attempted to DELETE product=" + product.getId() + " owned by seller=" + product.getSellerId()
+            );
             log.warn("BOLA blocked on product delete: actor={} attempted to delete product={} owned by seller={}",
                     actor.getId(), product.getId(), product.getSellerId());
             throw ex;

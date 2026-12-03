@@ -30,6 +30,15 @@ server:
 nextloot:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS}
+  security:
+    jwt:
+      # Fail-fast in production: application refuses to start if JWT_SECRET is missing or < 32 bytes.
+      secret: ${JWT_SECRET}
+    cookie:
+      secure: true
+      same-site: Lax
+    observability:
+      metrics-public: false
 
 management:
   endpoint:

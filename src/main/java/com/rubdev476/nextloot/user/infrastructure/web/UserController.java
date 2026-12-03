@@ -12,7 +12,6 @@ import com.rubdev476.nextloot.user.application.UpdateAvatarUseCase;
 import com.rubdev476.nextloot.user.application.UpdateOwnProfileUseCase;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -102,16 +101,7 @@ public class UserController {
     @Operation(
             summary = "Obtener mi perfil actual",
             description = "Devuelve los datos completos de sesión del usuario autenticado (incluyendo profileCompleted y roles). "
-                    + "En desarrollo previo al Paso 4 puedes enviar la cabecera opcional X-Dev-User-Id.",
-            parameters = {
-                    @Parameter(
-                            name = "X-Dev-User-Id",
-                            in = ParameterIn.HEADER,
-                            required = false,
-                            description = "Cabecera temporal de desarrollo (dev) para elegir un usuario sembrado; por defecto usa Nexus Tech Hardware",
-                            example = "11111111-1111-4111-8111-111111111101"
-                    )
-            }
+                    + "Requiere un Access Token JWT válido en la cabecera Authorization: Bearer <token>."
     )
     public ResponseEntity<ApiResponse<OwnUserProfileView>> getOwnProfile(HttpServletRequest request) {
         UUID currentUserId = currentUserProvider.getCurrentUserId();
@@ -125,7 +115,7 @@ public class UserController {
 
     /**
      * Updates the authenticated user's profile and completes post-OAuth onboarding
-     * (name, phone, userType, and self-assignable roles {@code ROLE_CLIENTE}/{@code ROLE_PROVEEDOR}).
+     * (name, phone, userType, and {@code businessProfile} for {@code EMPRESA} accounts).
      *
      * @param body    validated profile update request.
      * @param request HTTP servlet request for response path metadata.
@@ -135,16 +125,7 @@ public class UserController {
     @Operation(
             summary = "Actualizar mi perfil / completar onboarding",
             description = "Permite editar nombre, teléfono, tipo de usuario (PARTICULAR/EMPRESA) y, para cuentas EMPRESA, "
-                    + "la información comercial (businessProfile). Marca profileCompleted en true.",
-            parameters = {
-                    @Parameter(
-                            name = "X-Dev-User-Id",
-                            in = ParameterIn.HEADER,
-                            required = false,
-                            description = "Cabecera temporal de desarrollo (dev) para elegir un usuario sembrado",
-                            example = "11111111-1111-4111-8111-111111111101"
-                    )
-            }
+                    + "la información comercial (businessProfile). Marca profileCompleted en true. Requiere JWT Bearer."
     )
     public ResponseEntity<ApiResponse<OwnUserProfileView>> updateOwnProfile(
             @Valid @RequestBody UpdateOwnProfileRequest body,
@@ -171,16 +152,7 @@ public class UserController {
     @Operation(
             summary = "Actualizar foto de perfil",
             description = "Sube una nueva foto de perfil validando los Magic Bytes reales (JPEG, PNG o WebP, máx. 5 MB). "
-                    + "Usa Cloudinary si hay credenciales o el fallback de Unsplash en desarrollo.",
-            parameters = {
-                    @Parameter(
-                            name = "X-Dev-User-Id",
-                            in = ParameterIn.HEADER,
-                            required = false,
-                            description = "Cabecera temporal de desarrollo (dev) para elegir un usuario sembrado",
-                            example = "11111111-1111-4111-8111-111111111101"
-                    )
-            }
+                    + "Usa Cloudinary si hay credenciales o el fallback de Unsplash en desarrollo. Requiere JWT Bearer."
     )
     public ResponseEntity<ApiResponse<OwnUserProfileView>> updateAvatar(
             @RequestParam("file") MultipartFile file,

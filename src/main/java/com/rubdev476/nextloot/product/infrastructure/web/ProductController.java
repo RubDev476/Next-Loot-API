@@ -205,16 +205,7 @@ public class ProductController {
     @GetMapping("/users/me/products")
     @Operation(
             summary = "Listar mis publicaciones",
-            description = "Devuelve todas las publicaciones no eliminadas del usuario autenticado (incluye AGOTADO y PROXIMAMENTE).",
-            parameters = {
-                    @Parameter(
-                            name = "X-Dev-User-Id",
-                            in = ParameterIn.HEADER,
-                            required = false,
-                            description = "Cabecera temporal de desarrollo (dev) para elegir vendedor sembrado",
-                            example = "11111111-1111-4111-8111-111111111101"
-                    )
-            }
+            description = "Devuelve todas las publicaciones no eliminadas del usuario autenticado (incluye AGOTADO y PROXIMAMENTE). Requiere JWT Bearer."
     )
     public ResponseEntity<ApiResponse<List<ProductView>>> getOwnProducts(HttpServletRequest request) {
         UUID actorId = currentUserProvider.getCurrentUserId();
@@ -239,21 +230,14 @@ public class ProductController {
      * @param image          required product photo (JPEG, PNG, or WebP, max 5 MB).
      * @param idempotencyKey optional {@code Idempotency-Key} header preventing duplicate submissions.
      * @param request        HTTP servlet request.
-     * @return HTTP 201 Created wrapping {@link ProductView} (or replayed cached response).
+     * @return HTTP 201 Created wrapping {@link CreatedProductView} (or replayed cached response).
      */
     @PostMapping(value = "/products", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(
             summary = "Publicar un nuevo producto",
             description = "Crea una publicación para cualquier usuario autenticado con validación real de Magic Bytes en la imagen. "
-                    + "Soporta la cabecera opcional Idempotency-Key para evitar publicaciones duplicadas.",
+                    + "Soporta la cabecera opcional Idempotency-Key para evitar publicaciones duplicadas. Requiere JWT Bearer.",
             parameters = {
-                    @Parameter(
-                            name = "X-Dev-User-Id",
-                            in = ParameterIn.HEADER,
-                            required = false,
-                            description = "Cabecera temporal de desarrollo (dev) para elegir vendedor sembrado",
-                            example = "11111111-1111-4111-8111-111111111101"
-                    ),
                     @Parameter(
                             name = IdempotencyService.IDEMPOTENCY_KEY_HEADER,
                             in = ParameterIn.HEADER,
@@ -311,16 +295,7 @@ public class ProductController {
     @PatchMapping("/products/{id}")
     @Operation(
             summary = "Editar producto propio (Dueño)",
-            description = "Actualiza parcialmente los campos del producto. Valida ownership (BOLA) y concurrencia optimista (@Version).",
-            parameters = {
-                    @Parameter(
-                            name = "X-Dev-User-Id",
-                            in = ParameterIn.HEADER,
-                            required = false,
-                            description = "Cabecera temporal de desarrollo (dev)",
-                            example = "11111111-1111-4111-8111-111111111101"
-                    )
-            }
+            description = "Actualiza parcialmente los campos del producto. Valida ownership (BOLA) y concurrencia optimista (@Version). Requiere JWT Bearer."
     )
     public ResponseEntity<ApiResponse<ProductView>> updateProduct(
             @Parameter(description = "UUID del producto", example = "22222222-2222-4222-8222-222222222201")
@@ -348,16 +323,7 @@ public class ProductController {
     @PutMapping(value = "/products/{id}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(
             summary = "Reemplazar imagen del producto (Dueño)",
-            description = "Valida ownership (BOLA) y Magic Bytes binarios antes de subir la nueva imagen.",
-            parameters = {
-                    @Parameter(
-                            name = "X-Dev-User-Id",
-                            in = ParameterIn.HEADER,
-                            required = false,
-                            description = "Cabecera temporal de desarrollo (dev)",
-                            example = "11111111-1111-4111-8111-111111111101"
-                    )
-            }
+            description = "Valida ownership (BOLA) y Magic Bytes binarios antes de subir la nueva imagen. Requiere JWT Bearer."
     )
     public ResponseEntity<ApiResponse<ProductView>> updateProductImage(
             @Parameter(description = "UUID del producto", example = "22222222-2222-4222-8222-222222222201")
@@ -385,16 +351,7 @@ public class ProductController {
     @DeleteMapping("/products/{id}")
     @Operation(
             summary = "Eliminar producto propio (Soft Delete)",
-            description = "Aplica borrado lógico (deleted_at) al producto tras validar ownership (BOLA).",
-            parameters = {
-                    @Parameter(
-                            name = "X-Dev-User-Id",
-                            in = ParameterIn.HEADER,
-                            required = false,
-                            description = "Cabecera temporal de desarrollo (dev)",
-                            example = "11111111-1111-4111-8111-111111111101"
-                    )
-            }
+            description = "Aplica borrado lógico (deleted_at) al producto tras validar ownership (BOLA). Requiere JWT Bearer."
     )
     public ResponseEntity<ApiResponse<Object>> deleteProduct(
             @Parameter(description = "UUID del producto", example = "22222222-2222-4222-8222-222222222201")

@@ -1,8 +1,10 @@
 package com.rubdev476.nextloot.user.infrastructure.web;
 
+import com.rubdev476.nextloot.auth.infrastructure.jwt.JwtAuthenticationFilter;
 import com.rubdev476.nextloot.shared.domain.BadRequestException;
 import com.rubdev476.nextloot.shared.domain.CurrentUserProvider;
 import com.rubdev476.nextloot.shared.domain.ResourceNotFoundException;
+import com.rubdev476.nextloot.shared.infrastructure.security.RateLimitFilter;
 import com.rubdev476.nextloot.shared.infrastructure.web.GlobalExceptionHandler;
 import com.rubdev476.nextloot.user.application.BusinessProfileView;
 import com.rubdev476.nextloot.user.application.GetUserProfileUseCase;
@@ -15,7 +17,10 @@ import com.rubdev476.nextloot.user.domain.Role;
 import com.rubdev476.nextloot.user.domain.UserType;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
@@ -35,7 +40,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(UserController.class)
+@WebMvcTest(
+        controllers = UserController.class,
+        excludeFilters = @ComponentScan.Filter(
+                type = FilterType.ASSIGNABLE_TYPE,
+                classes = {JwtAuthenticationFilter.class, RateLimitFilter.class}
+        )
+)
+@AutoConfigureMockMvc(addFilters = false)
 @Import(GlobalExceptionHandler.class)
 class UserControllerMvcTest {
 

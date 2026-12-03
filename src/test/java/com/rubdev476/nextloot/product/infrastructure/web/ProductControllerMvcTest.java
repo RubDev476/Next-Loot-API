@@ -1,5 +1,6 @@
 package com.rubdev476.nextloot.product.infrastructure.web;
 
+import com.rubdev476.nextloot.auth.infrastructure.jwt.JwtAuthenticationFilter;
 import com.rubdev476.nextloot.product.application.CreateProductUseCase;
 import com.rubdev476.nextloot.product.application.CreatedProductView;
 import com.rubdev476.nextloot.product.application.DeleteProductUseCase;
@@ -14,13 +15,17 @@ import com.rubdev476.nextloot.shared.domain.CurrentUserProvider;
 import com.rubdev476.nextloot.shared.domain.ForbiddenOperationException;
 import com.rubdev476.nextloot.shared.domain.ResourceNotFoundException;
 import com.rubdev476.nextloot.shared.infrastructure.idempotency.IdempotencyService;
+import com.rubdev476.nextloot.shared.infrastructure.security.RateLimitFilter;
 import com.rubdev476.nextloot.shared.infrastructure.web.ApiResponse;
 import com.rubdev476.nextloot.shared.infrastructure.web.GlobalExceptionHandler;
 import com.rubdev476.nextloot.shared.infrastructure.web.PageResponse;
 import com.rubdev476.nextloot.user.domain.UserType;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -44,7 +49,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(ProductController.class)
+@WebMvcTest(
+        controllers = ProductController.class,
+        excludeFilters = @ComponentScan.Filter(
+                type = FilterType.ASSIGNABLE_TYPE,
+                classes = {JwtAuthenticationFilter.class, RateLimitFilter.class}
+        )
+)
+@AutoConfigureMockMvc(addFilters = false)
 @Import(GlobalExceptionHandler.class)
 class ProductControllerMvcTest {
 

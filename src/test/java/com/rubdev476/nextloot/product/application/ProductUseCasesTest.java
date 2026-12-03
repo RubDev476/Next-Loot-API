@@ -9,6 +9,8 @@ import com.rubdev476.nextloot.shared.domain.ForbiddenOperationException;
 import com.rubdev476.nextloot.shared.domain.ImageCategory;
 import com.rubdev476.nextloot.shared.domain.ImageStoragePort;
 import com.rubdev476.nextloot.shared.domain.ImageUploadRequest;
+import com.rubdev476.nextloot.shared.domain.SecurityAuditEventType;
+import com.rubdev476.nextloot.shared.domain.SecurityAuditPort;
 import com.rubdev476.nextloot.shared.infrastructure.observability.BusinessMetrics;
 import com.rubdev476.nextloot.user.domain.AuthProvider;
 import com.rubdev476.nextloot.user.domain.OAuthUserProfile;
@@ -32,6 +34,8 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -47,6 +51,9 @@ class ProductUseCasesTest {
     @Mock
     private ImageStoragePort imageStoragePort;
 
+    @Mock
+    private SecurityAuditPort securityAuditPort;
+
     private SimpleMeterRegistry meterRegistry;
     private BusinessMetrics businessMetrics;
 
@@ -59,8 +66,12 @@ class ProductUseCasesTest {
         meterRegistry = new SimpleMeterRegistry();
         businessMetrics = new BusinessMetrics(meterRegistry);
         createProductUseCase = new CreateProductUseCase(productRepository, userRepository, imageStoragePort, businessMetrics);
-        updateProductUseCase = new UpdateProductUseCase(productRepository, userRepository, imageStoragePort, businessMetrics);
-        deleteProductUseCase = new DeleteProductUseCase(productRepository, userRepository, businessMetrics);
+        updateProductUseCase = new UpdateProductUseCase(
+                productRepository, userRepository, imageStoragePort, businessMetrics, securityAuditPort
+        );
+        deleteProductUseCase = new DeleteProductUseCase(
+                productRepository, userRepository, businessMetrics, securityAuditPort
+        );
     }
 
     private User createActiveUser(String email) {
@@ -152,6 +163,36 @@ class ProductUseCasesTest {
                 .isInstanceOf(ForbiddenOperationException.class);
 
         assertThat(meterRegistry.get("nextloot.security.bola.blocked").counter().count()).isEqualTo(1.0);
+        verify(securityAuditPort).record(
+                eq(attacker.getId()),
+                eq(SecurityAuditEventType.OWNERSHIP_VIOLATION),
+                isNull(),
+                any(String.class)
+        );
+    }
+
+    @Test
+    void deleteProduct_recordsBolaAuditAndThrowsForbidden_whenNonOwnerAttemptsDelete() {
+        User owner = createActiveUser("owner3@nextloot.io");
+        User attacker = createActiveUser("attacker3@nextloot.io");
+        Product product = Product.create(
+                owner.getId(), "Teclado Custom", "Switches lineales lubricados",
+                Money.of(new BigDecimal("180")), "Guadalajara", "https://img/k.jpg",
+                ProductCategory.PERIFERICOS_Y_ACCESORIOS, ProductAvailability.DISPONIBLE
+        );
+        when(userRepository.findById(attacker.getId())).thenReturn(Optional.of(attacker));
+        when(productRepository.findActiveById(product.getId())).thenReturn(Optional.of(product));
+
+        assertThatThrownBy(() -> deleteProductUseCase.execute(attacker.getId(), product.getId()))
+                .isInstanceOf(ForbiddenOperationException.class);
+
+        assertThat(meterRegistry.get("nextloot.security.bola.blocked").counter().count()).isEqualTo(1.0);
+        verify(securityAuditPort).record(
+                eq(attacker.getId()),
+                eq(SecurityAuditEventType.OWNERSHIP_VIOLATION),
+                isNull(),
+                any(String.class)
+        );
     }
 
     @Test

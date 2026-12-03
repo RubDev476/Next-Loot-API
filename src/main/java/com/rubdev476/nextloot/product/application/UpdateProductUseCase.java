@@ -7,6 +7,8 @@ import com.rubdev476.nextloot.shared.domain.ForbiddenOperationException;
 import com.rubdev476.nextloot.shared.domain.ImageStoragePort;
 import com.rubdev476.nextloot.shared.domain.ImageUploadRequest;
 import com.rubdev476.nextloot.shared.domain.ResourceNotFoundException;
+import com.rubdev476.nextloot.shared.domain.SecurityAuditEventType;
+import com.rubdev476.nextloot.shared.domain.SecurityAuditPort;
 import com.rubdev476.nextloot.shared.infrastructure.observability.BusinessMetrics;
 import com.rubdev476.nextloot.user.domain.User;
 import com.rubdev476.nextloot.user.domain.UserRepositoryPort;
@@ -32,6 +34,7 @@ public class UpdateProductUseCase {
     private final UserRepositoryPort userRepository;
     private final ImageStoragePort imageStoragePort;
     private final BusinessMetrics businessMetrics;
+    private final SecurityAuditPort securityAuditPort;
 
     /**
      * Creates the use case with constructor-injected ports and observability facade.
@@ -40,17 +43,20 @@ public class UpdateProductUseCase {
      * @param userRepository    outbound user repository port.
      * @param imageStoragePort  outbound image storage port.
      * @param businessMetrics   Micrometer business &amp; security counter facade.
+     * @param securityAuditPort outbound security audit port for recording BOLA violations.
      */
     public UpdateProductUseCase(
             ProductRepositoryPort productRepository,
             UserRepositoryPort userRepository,
             ImageStoragePort imageStoragePort,
-            BusinessMetrics businessMetrics
+            BusinessMetrics businessMetrics,
+            SecurityAuditPort securityAuditPort
     ) {
         this.productRepository = productRepository;
         this.userRepository = userRepository;
         this.imageStoragePort = imageStoragePort;
         this.businessMetrics = businessMetrics;
+        this.securityAuditPort = securityAuditPort;
     }
 
     /**
@@ -81,6 +87,12 @@ public class UpdateProductUseCase {
             );
         } catch (ForbiddenOperationException ex) {
             businessMetrics.recordBolaBlocked();
+            securityAuditPort.record(
+                    actor.getId(),
+                    SecurityAuditEventType.OWNERSHIP_VIOLATION,
+                    null,
+                    "Attempted to PATCH product=" + product.getId() + " owned by seller=" + product.getSellerId()
+            );
             log.warn("BOLA blocked on product update: actor={} attempted to modify product={} owned by seller={}",
                     actor.getId(), product.getId(), product.getSellerId());
             throw ex;
@@ -111,6 +123,12 @@ public class UpdateProductUseCase {
             product.assertOwnedBy(actor.getId());
         } catch (ForbiddenOperationException ex) {
             businessMetrics.recordBolaBlocked();
+            securityAuditPort.record(
+                    actor.getId(),
+                    SecurityAuditEventType.OWNERSHIP_VIOLATION,
+                    null,
+                    "Attempted to PUT image on product=" + product.getId() + " owned by seller=" + product.getSellerId()
+            );
             log.warn("BOLA blocked on product image update: actor={} attempted to modify product={} owned by seller={}",
                     actor.getId(), product.getId(), product.getSellerId());
             throw ex;
