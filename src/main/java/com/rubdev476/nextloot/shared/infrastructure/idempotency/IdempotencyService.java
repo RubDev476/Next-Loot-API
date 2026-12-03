@@ -26,8 +26,8 @@ import java.util.function.Supplier;
 
 /**
  * Reusable Stripe-style Idempotency coordinator implementing the Template/Interceptor pattern
- * for critical {@code POST} endpoints ({@code POST /api/v1/products} and
- * {@code POST /api/v1/products/{id}/purchase}).
+ * for critical {@code POST} endpoints (such as {@code POST /api/v1/products}, and future
+ * transactional mutations).
  * <ul>
  *   <li>Same {@code Idempotency-Key} + same actor/endpoint/payload → replays the cached JSON response without re-executing.</li>
  *   <li>Same {@code Idempotency-Key} + different payload/endpoint/actor → fails fast with HTTP {@code 409 Conflict}.</li>

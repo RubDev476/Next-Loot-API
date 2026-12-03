@@ -57,10 +57,10 @@ public class CreateProductUseCase {
      *
      * @param authenticatedUserId UUID of the authenticated seller (never taken from request payload).
      * @param command             validated product creation command.
-     * @return created {@link ProductView}.
+     * @return created {@link CreatedProductView} containing only the product's own data.
      */
     @Transactional
-    public ProductView execute(UUID authenticatedUserId, CreateProductCommand command) {
+    public CreatedProductView execute(UUID authenticatedUserId, CreateProductCommand command) {
         User seller = userRepository.findById(authenticatedUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
 
@@ -88,6 +88,6 @@ public class CreateProductUseCase {
         log.info("Created product={} by seller={} (category={}, price={})",
                 saved.getId(), seller.getId(), saved.getCategory(), saved.getPrice().amount());
 
-        return ProductView.from(saved, seller);
+        return CreatedProductView.from(saved);
     }
 }

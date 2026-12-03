@@ -1,16 +1,15 @@
 package com.rubdev476.nextloot.product.infrastructure.web;
 
 import com.rubdev476.nextloot.product.application.CreateProductUseCase;
+import com.rubdev476.nextloot.product.application.CreatedProductView;
 import com.rubdev476.nextloot.product.application.DeleteProductUseCase;
 import com.rubdev476.nextloot.product.application.GetProductUseCase;
 import com.rubdev476.nextloot.product.application.ProductView;
-import com.rubdev476.nextloot.product.application.PurchaseProductUseCase;
 import com.rubdev476.nextloot.product.application.SearchProductsUseCase;
 import com.rubdev476.nextloot.product.application.SellerSummaryView;
 import com.rubdev476.nextloot.product.application.UpdateProductUseCase;
 import com.rubdev476.nextloot.product.domain.ProductAvailability;
 import com.rubdev476.nextloot.product.domain.ProductCategory;
-import com.rubdev476.nextloot.shared.domain.ConflictException;
 import com.rubdev476.nextloot.shared.domain.CurrentUserProvider;
 import com.rubdev476.nextloot.shared.domain.ForbiddenOperationException;
 import com.rubdev476.nextloot.shared.domain.ResourceNotFoundException;
@@ -25,6 +24,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -39,8 +39,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -65,9 +65,6 @@ class ProductControllerMvcTest {
 
     @MockitoBean
     private DeleteProductUseCase deleteProductUseCase;
-
-    @MockitoBean
-    private PurchaseProductUseCase purchaseProductUseCase;
 
     @MockitoBean
     private CurrentUserProvider currentUserProvider;
@@ -169,21 +166,44 @@ class ProductControllerMvcTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void purchaseProduct_returns409_whenProductAlreadySold() throws Exception {
+    void createProduct_returns201WithoutSellerObject_whenValidMultipartRequest() throws Exception {
+        UUID sellerId = UUID.fromString("11111111-1111-4111-8111-111111111101");
         UUID productId = UUID.randomUUID();
-        UUID buyerId = UUID.randomUUID();
-        when(currentUserProvider.getCurrentUserId()).thenReturn(buyerId);
-        when(idempotencyService.execute(any(), eq(buyerId), any(), any(), eq(ProductView.class), any()))
+        when(currentUserProvider.getCurrentUserId()).thenReturn(sellerId);
+        when(idempotencyService.execute(any(), eq(sellerId), any(), any(), eq(CreatedProductView.class), any()))
                 .thenAnswer(inv -> {
-                    Supplier<ResponseEntity<ApiResponse<ProductView>>> supplier = inv.getArgument(5);
+                    Supplier<ResponseEntity<ApiResponse<CreatedProductView>>> supplier = inv.getArgument(5);
                     return supplier.get();
                 });
-        when(purchaseProductUseCase.execute(buyerId, productId))
-                .thenThrow(new ConflictException("El producto ya no está disponible para compra"));
+        when(createProductUseCase.execute(eq(sellerId), any()))
+                .thenReturn(new CreatedProductView(
+                        productId,
+                        "RTX 4080 Super",
+                        "Tarjeta nueva sellada",
+                        new BigDecimal("999.00"),
+                        "CDMX",
+                        "https://img/gpu.jpg",
+                        ProductCategory.TARJETAS_GRAFICAS,
+                        ProductAvailability.DISPONIBLE,
+                        0L,
+                        Instant.now(),
+                        Instant.now()
+                ));
 
-        mockMvc.perform(post("/api/v1/products/{id}/purchase", productId))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error").value(true))
-                .andExpect(jsonPath("$.status").value(409));
+        byte[] pngBytes = new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A};
+        MockMultipartFile image = new MockMultipartFile("image", "gpu.png", "image/png", pngBytes);
+
+        mockMvc.perform(multipart("/api/v1/products")
+                        .file(image)
+                        .param("name", "RTX 4080 Super")
+                        .param("description", "Tarjeta nueva sellada")
+                        .param("price", "999.00")
+                        .param("location", "CDMX")
+                        .param("category", "TARJETAS_GRAFICAS"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.error").value(false))
+                .andExpect(jsonPath("$.data.id").value(productId.toString()))
+                .andExpect(jsonPath("$.data.seller").doesNotExist())
+                .andExpect(jsonPath("$.data.sellerId").doesNotExist());
     }
 }

@@ -52,7 +52,6 @@ class ProductUseCasesTest {
     private CreateProductUseCase createProductUseCase;
     private UpdateProductUseCase updateProductUseCase;
     private DeleteProductUseCase deleteProductUseCase;
-    private PurchaseProductUseCase purchaseProductUseCase;
 
     @BeforeEach
     void setUp() {
@@ -61,7 +60,6 @@ class ProductUseCasesTest {
         createProductUseCase = new CreateProductUseCase(productRepository, userRepository, imageStoragePort, businessMetrics);
         updateProductUseCase = new UpdateProductUseCase(productRepository, userRepository, imageStoragePort, businessMetrics);
         deleteProductUseCase = new DeleteProductUseCase(productRepository, userRepository, businessMetrics);
-        purchaseProductUseCase = new PurchaseProductUseCase(productRepository, userRepository, businessMetrics);
     }
 
     private User createProviderUser(String email) {
@@ -84,7 +82,7 @@ class ProductUseCasesTest {
         when(imageStoragePort.uploadImage(img)).thenReturn("https://images.unsplash.com/gpu");
         when(productRepository.save(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        ProductView created = createProductUseCase.execute(seller.getId(), new CreateProductCommand(
+        CreatedProductView created = createProductUseCase.execute(seller.getId(), new CreateProductCommand(
                 "RTX 4080 Super",
                 "Tarjeta nueva sellada en caja original.",
                 new BigDecimal("999.00"),
@@ -95,7 +93,7 @@ class ProductUseCasesTest {
         ));
 
         assertThat(created.name()).isEqualTo("RTX 4080 Super");
-        assertThat(created.seller().id()).isEqualTo(seller.getId());
+        assertThat(created.price()).isEqualByComparingTo("999.00");
         assertThat(meterRegistry.get("nextloot.products.created").counter().count()).isEqualTo(1.0);
     }
 
@@ -135,29 +133,6 @@ class ProductUseCasesTest {
                 .isInstanceOf(ForbiddenOperationException.class);
 
         assertThat(meterRegistry.get("nextloot.security.bola.blocked").counter().count()).isEqualTo(1.0);
-    }
-
-    @Test
-    void purchaseProduct_locksRowAndMarksAgotado_whenValidBuyerPurchases() {
-        User seller = createProviderUser("seller@nextloot.io");
-        User buyer = createClientOnlyUser("buyer@nextloot.io");
-        Product product = Product.create(
-                seller.getId(), "Steam Deck OLED", "Consola 1TB con dock",
-                Money.of(new BigDecimal("520")), "Querétaro", "https://img/sd.jpg",
-                ProductCategory.CONSOLAS_Y_VIDEOJUEGOS, ProductAvailability.DISPONIBLE
-        );
-
-        when(userRepository.findById(buyer.getId())).thenReturn(Optional.of(buyer));
-        when(userRepository.findById(seller.getId())).thenReturn(Optional.of(seller));
-        when(productRepository.findActiveByIdForUpdate(product.getId())).thenReturn(Optional.of(product));
-        when(productRepository.save(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
-
-        ProductView result = purchaseProductUseCase.execute(buyer.getId(), product.getId());
-
-        assertThat(result.availability()).isEqualTo(ProductAvailability.AGOTADO);
-        assertThat(result.buyerId()).isEqualTo(buyer.getId());
-        verify(productRepository).findActiveByIdForUpdate(product.getId());
-        assertThat(meterRegistry.get("nextloot.products.purchased").counter().count()).isEqualTo(1.0);
     }
 
     @Test

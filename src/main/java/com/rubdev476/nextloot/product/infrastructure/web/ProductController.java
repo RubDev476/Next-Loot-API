@@ -2,10 +2,10 @@ package com.rubdev476.nextloot.product.infrastructure.web;
 
 import com.rubdev476.nextloot.product.application.CreateProductCommand;
 import com.rubdev476.nextloot.product.application.CreateProductUseCase;
+import com.rubdev476.nextloot.product.application.CreatedProductView;
 import com.rubdev476.nextloot.product.application.DeleteProductUseCase;
 import com.rubdev476.nextloot.product.application.GetProductUseCase;
 import com.rubdev476.nextloot.product.application.ProductView;
-import com.rubdev476.nextloot.product.application.PurchaseProductUseCase;
 import com.rubdev476.nextloot.product.application.SearchProductsUseCase;
 import com.rubdev476.nextloot.product.application.UpdateProductUseCase;
 import com.rubdev476.nextloot.product.domain.ProductAvailability;
@@ -48,12 +48,12 @@ import java.util.UUID;
 
 /**
  * Inbound REST Adapter (Hexagonal Architecture) exposing the marketplace product catalog,
- * seller inventory management, Soft Delete, Stripe-style {@code Idempotency-Key} mutations,
- * and atomic peer-to-peer purchase endpoints under {@code /api/v1}.
+ * seller inventory management, Soft Delete, and Stripe-style {@code Idempotency-Key} creation
+ * endpoints under {@code /api/v1}.
  */
 @RestController
 @RequestMapping("/api/v1")
-@Tag(name = "Products", description = "Catálogo público paginado, CRUD de vendedor, Soft Delete, idempotencia y compra atómica P2P")
+@Tag(name = "Products", description = "Catálogo público paginado, CRUD de vendedor, Soft Delete e idempotencia")
 public class ProductController {
 
     private final SearchProductsUseCase searchProductsUseCase;
@@ -61,7 +61,6 @@ public class ProductController {
     private final CreateProductUseCase createProductUseCase;
     private final UpdateProductUseCase updateProductUseCase;
     private final DeleteProductUseCase deleteProductUseCase;
-    private final PurchaseProductUseCase purchaseProductUseCase;
     private final CurrentUserProvider currentUserProvider;
     private final IdempotencyService idempotencyService;
 
@@ -69,14 +68,13 @@ public class ProductController {
      * Creates the product controller with constructor-injected use cases, actor provider,
      * and idempotency coordinator.
      *
-     * @param searchProductsUseCase  catalog and seller inventory search use case.
-     * @param getProductUseCase      single product detail use case.
-     * @param createProductUseCase   product creation use case.
-     * @param updateProductUseCase   product edit and image update use case.
-     * @param deleteProductUseCase   product Soft Delete use case.
-     * @param purchaseProductUseCase atomic P2P purchase use case ({@code SELECT ... FOR UPDATE}).
-     * @param currentUserProvider    outbound port resolving the authenticated actor UUID.
-     * @param idempotencyService     Stripe-style idempotency coordinator for critical {@code POST} endpoints.
+     * @param searchProductsUseCase catalog and seller inventory search use case.
+     * @param getProductUseCase     single product detail use case.
+     * @param createProductUseCase  product creation use case.
+     * @param updateProductUseCase  product edit and image update use case.
+     * @param deleteProductUseCase  product Soft Delete use case.
+     * @param currentUserProvider   outbound port resolving the authenticated actor UUID.
+     * @param idempotencyService    Stripe-style idempotency coordinator for critical {@code POST} endpoints.
      */
     public ProductController(
             SearchProductsUseCase searchProductsUseCase,
@@ -84,7 +82,6 @@ public class ProductController {
             CreateProductUseCase createProductUseCase,
             UpdateProductUseCase updateProductUseCase,
             DeleteProductUseCase deleteProductUseCase,
-            PurchaseProductUseCase purchaseProductUseCase,
             CurrentUserProvider currentUserProvider,
             IdempotencyService idempotencyService
     ) {
@@ -93,7 +90,6 @@ public class ProductController {
         this.createProductUseCase = createProductUseCase;
         this.updateProductUseCase = updateProductUseCase;
         this.deleteProductUseCase = deleteProductUseCase;
-        this.purchaseProductUseCase = purchaseProductUseCase;
         this.currentUserProvider = currentUserProvider;
         this.idempotencyService = idempotencyService;
     }
@@ -269,7 +265,7 @@ public class ProductController {
                     )
             }
     )
-    public ResponseEntity<ApiResponse<ProductView>> createProduct(
+    public ResponseEntity<ApiResponse<CreatedProductView>> createProduct(
             @RequestParam("name") String name,
             @RequestParam("description") String description,
             @RequestParam("price") BigDecimal price,
@@ -293,9 +289,9 @@ public class ProductController {
                 actorId,
                 "POST /api/v1/products",
                 canonicalPayload,
-                ProductView.class,
+                CreatedProductView.class,
                 () -> {
-                    ProductView created = createProductUseCase.execute(actorId, command);
+                    CreatedProductView created = createProductUseCase.execute(actorId, command);
                     return ResponseEntity
                             .status(HttpStatus.CREATED)
                             .body(ApiResponse.created(
@@ -415,64 +411,6 @@ public class ProductController {
                 request.getRequestURI(),
                 Collections.emptyList()
         ));
-    }
-
-    /**
-     * Atomically purchases an available product ({@code DISPONIBLE -> AGOTADO}) using a
-     * PostgreSQL {@code SELECT ... FOR UPDATE} row lock and optional Stripe-style
-     * {@code Idempotency-Key} protection. Prevents self-purchases and concurrent double-buying.
-     *
-     * @param id             product public UUID.
-     * @param idempotencyKey optional {@code Idempotency-Key} header preventing double purchases on retry.
-     * @param request        HTTP servlet request.
-     * @return HTTP 200 OK wrapping the purchased {@link ProductView}.
-     */
-    @PostMapping("/products/{id}/purchase")
-    @Operation(
-            summary = "Comprar producto atómicamente (P2P)",
-            description = "Bloquea la fila del producto con SELECT ... FOR UPDATE para ejecutar de forma atómica "
-                    + "DISPONIBLE -> AGOTADO, impidiendo autocompra y doble compra concurrente. Soporta Idempotency-Key.",
-            parameters = {
-                    @Parameter(
-                            name = "X-Dev-User-Id",
-                            in = ParameterIn.HEADER,
-                            required = false,
-                            description = "Cabecera temporal de desarrollo (dev) — usa un UUID distinto al vendedor del producto",
-                            example = "11111111-1111-4111-8111-111111111102"
-                    ),
-                    @Parameter(
-                            name = IdempotencyService.IDEMPOTENCY_KEY_HEADER,
-                            in = ParameterIn.HEADER,
-                            required = false,
-                            description = "Clave única de idempotencia (estilo Stripe) para reintentos seguros"
-                    )
-            }
-    )
-    public ResponseEntity<ApiResponse<ProductView>> purchaseProduct(
-            @Parameter(description = "UUID del producto a comprar", example = "22222222-2222-4222-8222-222222222201")
-            @PathVariable UUID id,
-            @RequestHeader(value = IdempotencyService.IDEMPOTENCY_KEY_HEADER, required = false) String idempotencyKey,
-            HttpServletRequest request
-    ) {
-        UUID buyerId = currentUserProvider.getCurrentUserId();
-        String endpoint = "POST /api/v1/products/" + id + "/purchase";
-        String canonicalPayload = "purchase:" + id + ":buyer:" + buyerId;
-
-        return idempotencyService.execute(
-                idempotencyKey,
-                buyerId,
-                endpoint,
-                canonicalPayload,
-                ProductView.class,
-                () -> {
-                    ProductView purchased = purchaseProductUseCase.execute(buyerId, id);
-                    return ResponseEntity.ok(ApiResponse.ok(
-                            "Producto comprado exitosamente",
-                            request.getRequestURI(),
-                            purchased
-                    ));
-                }
-        );
     }
 
     /**
