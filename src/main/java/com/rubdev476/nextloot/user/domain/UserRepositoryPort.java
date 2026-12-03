@@ -1,6 +1,8 @@
 package com.rubdev476.nextloot.user.domain;
 
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -16,6 +18,15 @@ public interface UserRepositoryPort {
      * @return matching {@link User} aggregate, if present.
      */
     Optional<User> findById(UUID id);
+
+    /**
+     * Batch-loads multiple users by their UUIDs in a single query to avoid N+1 lookups
+     * when assembling paginated marketplace catalog responses.
+     *
+     * @param ids set of user UUIDs to fetch.
+     * @return map keyed by user UUID containing all found aggregates.
+     */
+    Map<UUID, User> findAllByIds(Set<UUID> ids);
 
     /**
      * Finds a user by their external OAuth provider and provider-scoped subject identifier.

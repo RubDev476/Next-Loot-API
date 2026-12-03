@@ -6,6 +6,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -25,6 +27,15 @@ public interface SpringDataUserRepository extends JpaRepository<UserJpaEntity, U
      */
     @EntityGraph(attributePaths = "roles")
     Optional<UserJpaEntity> findWithRolesById(UUID id);
+
+    /**
+     * Batch-loads multiple users along with their roles in a single query to avoid N+1 lookups.
+     *
+     * @param ids collection of user UUIDs.
+     * @return list of matching user entities with initialized roles.
+     */
+    @EntityGraph(attributePaths = "roles")
+    List<UserJpaEntity> findWithRolesByIdIn(Collection<UUID> ids);
 
     /**
      * Loads a user and their roles by OAuth provider and subject ID.

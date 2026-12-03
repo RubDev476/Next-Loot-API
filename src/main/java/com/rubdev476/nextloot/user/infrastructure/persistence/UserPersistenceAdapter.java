@@ -5,9 +5,14 @@ import com.rubdev476.nextloot.user.domain.User;
 import com.rubdev476.nextloot.user.domain.UserRepositoryPort;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Persistence Adapter (Hexagonal Architecture — Adapter pattern) implementing
@@ -31,6 +36,16 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
     @Override
     public Optional<User> findById(UUID id) {
         return jpaRepository.findWithRolesById(id).map(this::toDomain);
+    }
+
+    @Override
+    public Map<UUID, User> findAllByIds(Set<UUID> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        return jpaRepository.findWithRolesByIdIn(ids).stream()
+                .map(this::toDomain)
+                .collect(Collectors.toMap(User::getId, Function.identity()));
     }
 
     @Override

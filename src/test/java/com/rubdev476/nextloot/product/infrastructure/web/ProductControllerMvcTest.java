@@ -1,0 +1,189 @@
+package com.rubdev476.nextloot.product.infrastructure.web;
+
+import com.rubdev476.nextloot.product.application.CreateProductUseCase;
+import com.rubdev476.nextloot.product.application.DeleteProductUseCase;
+import com.rubdev476.nextloot.product.application.GetProductUseCase;
+import com.rubdev476.nextloot.product.application.ProductView;
+import com.rubdev476.nextloot.product.application.PurchaseProductUseCase;
+import com.rubdev476.nextloot.product.application.SearchProductsUseCase;
+import com.rubdev476.nextloot.product.application.SellerSummaryView;
+import com.rubdev476.nextloot.product.application.UpdateProductUseCase;
+import com.rubdev476.nextloot.product.domain.ProductAvailability;
+import com.rubdev476.nextloot.product.domain.ProductCategory;
+import com.rubdev476.nextloot.shared.domain.ConflictException;
+import com.rubdev476.nextloot.shared.domain.CurrentUserProvider;
+import com.rubdev476.nextloot.shared.domain.ForbiddenOperationException;
+import com.rubdev476.nextloot.shared.domain.ResourceNotFoundException;
+import com.rubdev476.nextloot.shared.infrastructure.idempotency.IdempotencyService;
+import com.rubdev476.nextloot.shared.infrastructure.web.ApiResponse;
+import com.rubdev476.nextloot.shared.infrastructure.web.GlobalExceptionHandler;
+import com.rubdev476.nextloot.shared.infrastructure.web.PageResponse;
+import com.rubdev476.nextloot.user.domain.UserType;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Supplier;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(ProductController.class)
+@Import(GlobalExceptionHandler.class)
+class ProductControllerMvcTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private SearchProductsUseCase searchProductsUseCase;
+
+    @MockitoBean
+    private GetProductUseCase getProductUseCase;
+
+    @MockitoBean
+    private CreateProductUseCase createProductUseCase;
+
+    @MockitoBean
+    private UpdateProductUseCase updateProductUseCase;
+
+    @MockitoBean
+    private DeleteProductUseCase deleteProductUseCase;
+
+    @MockitoBean
+    private PurchaseProductUseCase purchaseProductUseCase;
+
+    @MockitoBean
+    private CurrentUserProvider currentUserProvider;
+
+    @MockitoBean
+    private IdempotencyService idempotencyService;
+
+    private ProductView sampleView(UUID productId, ProductAvailability availability, UUID buyerId) {
+        SellerSummaryView seller = new SellerSummaryView(
+                UUID.fromString("11111111-1111-4111-8111-111111111101"),
+                "Nexus Tech Hardware",
+                "contacto@nexustech.io",
+                "+52 55 4912 8841",
+                "https://img/seller.jpg",
+                UserType.EMPRESA,
+                true
+        );
+        return new ProductView(
+                productId,
+                "NVIDIA GeForce RTX 4070 Ti Super",
+                "Excelente estado",
+                new BigDecimal("749.00"),
+                "CDMX",
+                "https://img/gpu.jpg",
+                ProductCategory.TARJETAS_GRAFICAS,
+                availability,
+                0L,
+                buyerId,
+                seller,
+                Instant.now(),
+                Instant.now()
+        );
+    }
+
+    @Test
+    void searchProducts_returns200PaginatedCatalog_whenValidParams() throws Exception {
+        UUID productId = UUID.fromString("22222222-2222-4222-8222-222222222201");
+        PageResponse<ProductView> page = new PageResponse<>(
+                List.of(sampleView(productId, ProductAvailability.DISPONIBLE, null)),
+                0, 12, 1L, 1, true, true
+        );
+        when(searchProductsUseCase.searchPublicCatalog(any())).thenReturn(page);
+
+        mockMvc.perform(get("/api/v1/products").param("q", "RTX").param("size", "12"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.error").value(false))
+                .andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.content[0].name").value("NVIDIA GeForce RTX 4070 Ti Super"));
+    }
+
+    @Test
+    void searchProducts_returns400_whenPageSizeExceedsMaxCap50() throws Exception {
+        mockMvc.perform(get("/api/v1/products").param("size", "100"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value(true))
+                .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
+    void getProductById_returns404_whenNotFound() throws Exception {
+        UUID missingId = UUID.randomUUID();
+        when(getProductUseCase.execute(missingId))
+                .thenThrow(new ResourceNotFoundException("Producto no encontrado"));
+
+        mockMvc.perform(get("/api/v1/products/{id}", missingId))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Producto no encontrado"));
+    }
+
+    @Test
+    void updateProduct_returns403_whenBolaOwnershipViolationOccurs() throws Exception {
+        UUID productId = UUID.randomUUID();
+        UUID attackerId = UUID.randomUUID();
+        when(currentUserProvider.getCurrentUserId()).thenReturn(attackerId);
+        when(updateProductUseCase.updateDetails(eq(attackerId), eq(productId), any()))
+                .thenThrow(new ForbiddenOperationException("No tienes permiso para modificar este producto"));
+
+        mockMvc.perform(patch("/api/v1/products/{id}", productId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "price": 1.00 }
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value(true))
+                .andExpect(jsonPath("$.status").value(403));
+    }
+
+    @Test
+    void deleteProduct_returns200_whenOwnerSoftDeletes() throws Exception {
+        UUID productId = UUID.randomUUID();
+        UUID ownerId = UUID.randomUUID();
+        when(currentUserProvider.getCurrentUserId()).thenReturn(ownerId);
+
+        mockMvc.perform(delete("/api/v1/products/{id}", productId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.error").value(false))
+                .andExpect(jsonPath("$.message").value("Producto eliminado exitosamente"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void purchaseProduct_returns409_whenProductAlreadySold() throws Exception {
+        UUID productId = UUID.randomUUID();
+        UUID buyerId = UUID.randomUUID();
+        when(currentUserProvider.getCurrentUserId()).thenReturn(buyerId);
+        when(idempotencyService.execute(any(), eq(buyerId), any(), any(), eq(ProductView.class), any()))
+                .thenAnswer(inv -> {
+                    Supplier<ResponseEntity<ApiResponse<ProductView>>> supplier = inv.getArgument(5);
+                    return supplier.get();
+                });
+        when(purchaseProductUseCase.execute(buyerId, productId))
+                .thenThrow(new ConflictException("El producto ya no está disponible para compra"));
+
+        mockMvc.perform(post("/api/v1/products/{id}/purchase", productId))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value(true))
+                .andExpect(jsonPath("$.status").value(409));
+    }
+}
