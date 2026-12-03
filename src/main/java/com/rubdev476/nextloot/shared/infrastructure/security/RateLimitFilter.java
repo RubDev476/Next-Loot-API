@@ -97,7 +97,12 @@ public class RateLimitFilter extends OncePerRequestFilter {
             return true;
         }
         String path = request.getRequestURI();
-        return path == null || !path.startsWith("/api/");
+        if (path == null) {
+            return true;
+        }
+        return !path.startsWith("/api/")
+                && !path.startsWith("/oauth2/")
+                && !path.startsWith("/login/oauth2/");
     }
 
     /**
@@ -118,7 +123,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
     ) throws ServletException, IOException {
         String path = request.getRequestURI();
         String clientIp = ClientIpResolver.resolve(request);
-        boolean isAuthRoute = path.startsWith("/api/v1/auth/");
+        boolean isAuthRoute = path.startsWith("/api/v1/auth/")
+                || path.startsWith("/oauth2/")
+                || path.startsWith("/login/oauth2/");
 
         Bucket bucket = isAuthRoute
                 ? authBuckets.get(clientIp, key -> buildBucket(authCapacity, authRefillTokens, authRefillMinutes))

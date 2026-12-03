@@ -9,6 +9,9 @@ public enum SecurityAuditEventType {
     /** Successful session issuance (OAuth 2.0 or dev-login). */
     LOGIN_SUCCESS,
 
+    /** Failed authentication attempt (for example OAuth 2.0 callback error or provider collision). */
+    LOGIN_FAILED,
+
     /** Refresh token successfully rotated into a new token within the same session family. */
     REFRESH_ROTATED,
 

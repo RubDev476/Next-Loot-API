@@ -66,6 +66,12 @@ nextloot:
     observability:
       # Public in dev for quick inspection; restricted to ROLE_ADMIN in prod.
       metrics-public: ${METRICS_PUBLIC:true}
+    oauth2:
+      # Leave GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET blank in dev to boot without OAuth2 (dev-login fallback).
+      frontend-callback-url: ${OAUTH2_FRONTEND_CALLBACK_URL:http://localhost:3000/auth/callback}
+      google:
+        client-id: ${GOOGLE_CLIENT_ID:}
+        client-secret: ${GOOGLE_CLIENT_SECRET:}
   cloudinary:
     # Leave blank in dev to activate the Unsplash placeholder fallback automatically
     cloud-name: ${CLOUDINARY_CLOUD_NAME:}

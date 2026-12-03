@@ -39,6 +39,12 @@ nextloot:
       same-site: Lax
     observability:
       metrics-public: false
+    oauth2:
+      # Fail-fast in production: Google OAuth 2.0 credentials and frontend callback URL are mandatory.
+      frontend-callback-url: ${OAUTH2_FRONTEND_CALLBACK_URL}
+      google:
+        client-id: ${GOOGLE_CLIENT_ID}
+        client-secret: ${GOOGLE_CLIENT_SECRET}
 
 management:
   endpoint:

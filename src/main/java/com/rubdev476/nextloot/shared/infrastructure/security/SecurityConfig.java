@@ -1,7 +1,11 @@
 package com.rubdev476.nextloot.shared.infrastructure.security;
 
 import com.rubdev476.nextloot.auth.infrastructure.jwt.JwtAuthenticationFilter;
+import com.rubdev476.nextloot.auth.infrastructure.oauth2.HttpCookieOAuth2AuthorizationRequestRepository;
+import com.rubdev476.nextloot.auth.infrastructure.oauth2.OAuth2AuthenticationFailureHandler;
+import com.rubdev476.nextloot.auth.infrastructure.oauth2.OAuth2AuthenticationSuccessHandler;
 import com.rubdev476.nextloot.shared.infrastructure.web.ErrorResponseWriter;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -11,6 +15,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
@@ -33,28 +38,45 @@ public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final RateLimitFilter rateLimitFilter;
     private final ErrorResponseWriter errorResponseWriter;
+    private final ObjectProvider<ClientRegistrationRepository> clientRegistrationRepositoryProvider;
+    private final ObjectProvider<HttpCookieOAuth2AuthorizationRequestRepository> oauth2AuthRequestRepoProvider;
+    private final ObjectProvider<OAuth2AuthenticationSuccessHandler> oauth2SuccessHandlerProvider;
+    private final ObjectProvider<OAuth2AuthenticationFailureHandler> oauth2FailureHandlerProvider;
     private final List<String> allowedOrigins;
     private final boolean metricsPublic;
 
     /**
-     * Creates the security configuration with constructor-injected filters and properties.
+     * Creates the security configuration with constructor-injected filters, optional OAuth 2.0
+     * components (Strategy + Fallback), and environment properties.
      *
-     * @param jwtAuthenticationFilter stateless Bearer JWT authentication filter.
-     * @param rateLimitFilter         Bucket4j + Caffeine rate limiting filter.
-     * @param errorResponseWriter     JSON error serializer for 401/403 filter responses.
-     * @param allowedOriginsRaw       comma-separated list of whitelisted CORS frontend origins.
-     * @param metricsPublic           whether Actuator metrics/prometheus are public ({@code true} in dev, {@code false} in prod).
+     * @param jwtAuthenticationFilter              stateless Bearer JWT authentication filter.
+     * @param rateLimitFilter                      Bucket4j + Caffeine rate limiting filter.
+     * @param errorResponseWriter                  JSON error serializer for 401/403 filter responses.
+     * @param clientRegistrationRepositoryProvider optional OAuth 2.0 client repository (present only when configured).
+     * @param oauth2AuthRequestRepoProvider        stateless signed-cookie OAuth 2.0 state repository.
+     * @param oauth2SuccessHandlerProvider         OAuth 2.0 success handler issuing the HttpOnly refresh cookie.
+     * @param oauth2FailureHandlerProvider         OAuth 2.0 failure handler sanitizing external errors.
+     * @param allowedOriginsRaw                    comma-separated list of whitelisted CORS frontend origins.
+     * @param metricsPublic                        whether Actuator metrics/prometheus are public ({@code true} in dev, {@code false} in prod).
      */
     public SecurityConfig(
             JwtAuthenticationFilter jwtAuthenticationFilter,
             RateLimitFilter rateLimitFilter,
             ErrorResponseWriter errorResponseWriter,
+            ObjectProvider<ClientRegistrationRepository> clientRegistrationRepositoryProvider,
+            ObjectProvider<HttpCookieOAuth2AuthorizationRequestRepository> oauth2AuthRequestRepoProvider,
+            ObjectProvider<OAuth2AuthenticationSuccessHandler> oauth2SuccessHandlerProvider,
+            ObjectProvider<OAuth2AuthenticationFailureHandler> oauth2FailureHandlerProvider,
             @Value("${nextloot.cors.allowed-origins:http://localhost:3000}") String allowedOriginsRaw,
             @Value("${nextloot.security.observability.metrics-public:false}") boolean metricsPublic
     ) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.rateLimitFilter = rateLimitFilter;
         this.errorResponseWriter = errorResponseWriter;
+        this.clientRegistrationRepositoryProvider = clientRegistrationRepositoryProvider;
+        this.oauth2AuthRequestRepoProvider = oauth2AuthRequestRepoProvider;
+        this.oauth2SuccessHandlerProvider = oauth2SuccessHandlerProvider;
+        this.oauth2FailureHandlerProvider = oauth2FailureHandlerProvider;
         this.allowedOrigins = Arrays.stream(allowedOriginsRaw.split(","))
                 .map(String::trim)
                 .filter(origin -> !origin.isEmpty())
@@ -73,7 +95,7 @@ public class SecurityConfig {
      */
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        return http
+        http
                 .csrf(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
@@ -112,11 +134,14 @@ public class SecurityConfig {
                     // CORS preflight
                     auth.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll();
 
-                    // Auth endpoints (dev-login exists only in dev profile; refresh/logout validate cookies internally)
+                    // Auth & OAuth 2.0 endpoints (dev-login exists only in dev profile; refresh/logout validate cookies internally)
                     auth.requestMatchers(
+                            "/api/v1/auth/providers",
                             "/api/v1/auth/dev-login",
                             "/api/v1/auth/refresh",
-                            "/api/v1/auth/logout"
+                            "/api/v1/auth/logout",
+                            "/oauth2/**",
+                            "/login/oauth2/**"
                     ).permitAll();
 
                     // IMPORTANT: /users/me/** MUST come BEFORE public GET /users/* so /me is never matched as {id}
@@ -150,7 +175,23 @@ public class SecurityConfig {
 
                     // All remaining endpoints require a valid authenticated JWT
                     auth.anyRequest().authenticated();
-                })
+                });
+
+        // Strategy + Fallback: enable stateless OAuth 2.0 login only when provider credentials are configured.
+        ClientRegistrationRepository clientRepo = clientRegistrationRepositoryProvider.getIfAvailable();
+        HttpCookieOAuth2AuthorizationRequestRepository authReqRepo = oauth2AuthRequestRepoProvider.getIfAvailable();
+        OAuth2AuthenticationSuccessHandler successHandler = oauth2SuccessHandlerProvider.getIfAvailable();
+        OAuth2AuthenticationFailureHandler failureHandler = oauth2FailureHandlerProvider.getIfAvailable();
+
+        if (clientRepo != null && authReqRepo != null && successHandler != null && failureHandler != null) {
+            http.oauth2Login(oauth2 -> oauth2
+                    .authorizationEndpoint(ep -> ep.authorizationRequestRepository(authReqRepo))
+                    .successHandler(successHandler)
+                    .failureHandler(failureHandler)
+            );
+        }
+
+        return http
                 .addFilterBefore(rateLimitFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .build();

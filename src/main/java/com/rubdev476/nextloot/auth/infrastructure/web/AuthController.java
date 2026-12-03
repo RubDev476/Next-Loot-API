@@ -5,6 +5,7 @@ import com.rubdev476.nextloot.auth.application.LogoutUseCase;
 import com.rubdev476.nextloot.auth.application.RefreshSessionUseCase;
 import com.rubdev476.nextloot.auth.domain.AuthenticatedPrincipal;
 import com.rubdev476.nextloot.auth.domain.IssuedSession;
+import com.rubdev476.nextloot.auth.infrastructure.oauth2.OAuth2ClientConfig;
 import com.rubdev476.nextloot.shared.domain.UnauthorizedException;
 import com.rubdev476.nextloot.shared.infrastructure.web.ApiResponse;
 import com.rubdev476.nextloot.shared.infrastructure.web.ClientIpResolver;
@@ -12,10 +13,13 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -24,34 +28,83 @@ import java.util.Collections;
 import java.util.UUID;
 
 /**
- * Inbound REST Adapter (Hexagonal Architecture) exposing session refresh and logout
- * endpoints under {@code /api/v1/auth}. Manages the {@code HttpOnly} refresh cookie
- * lifecycle while delegating rotation, Reuse Detection, and revocation to application use cases.
+ * Inbound REST Adapter (Hexagonal Architecture) exposing authentication provider discovery,
+ * session refresh, and logout endpoints under {@code /api/v1/auth}. Manages the {@code HttpOnly}
+ * refresh cookie lifecycle while delegating rotation, Reuse Detection, and revocation to
+ * application use cases.
  */
 @RestController
 @RequestMapping("/api/v1/auth")
-@Tag(name = "Auth", description = "Gestión de sesiones JWT, rotación de Refresh Token (HttpOnly) y cierre de sesión")
+@Tag(name = "Auth", description = "Proveedores OAuth 2.0, gestión de sesiones JWT, rotación de Refresh Token (HttpOnly) y cierre de sesión")
 public class AuthController {
 
     private final RefreshSessionUseCase refreshSessionUseCase;
     private final LogoutUseCase logoutUseCase;
     private final RefreshCookieHelper cookieHelper;
+    private final OAuth2ClientConfig.OAuth2ProvidersStatus oauth2ProvidersStatus;
+    private final Environment environment;
 
     /**
-     * Creates the auth controller with constructor-injected use cases and cookie helper.
+     * Creates the auth controller with constructor-injected use cases, cookie helper, and provider status.
      *
      * @param refreshSessionUseCase rotating refresh token use case.
      * @param logoutUseCase         session revocation logout use case.
      * @param cookieHelper          HttpOnly cookie builder/extractor.
+     * @param oauth2ProvidersStatus runtime status of configured OAuth 2.0 providers (Strategy + Fallback).
+     * @param environment           Spring environment used to advertise {@code dev-login} only in {@code dev}.
      */
     public AuthController(
             RefreshSessionUseCase refreshSessionUseCase,
             LogoutUseCase logoutUseCase,
-            RefreshCookieHelper cookieHelper
+            RefreshCookieHelper cookieHelper,
+            OAuth2ClientConfig.OAuth2ProvidersStatus oauth2ProvidersStatus,
+            Environment environment
     ) {
         this.refreshSessionUseCase = refreshSessionUseCase;
         this.logoutUseCase = logoutUseCase;
         this.cookieHelper = cookieHelper;
+        this.oauth2ProvidersStatus = oauth2ProvidersStatus;
+        this.environment = environment;
+    }
+
+    /**
+     * Returns which authentication methods are active in the current runtime environment
+     * (Google OAuth 2.0 when credentials are configured, plus {@code dev-login} in development).
+     *
+     * @param request incoming HTTP request.
+     * @return standardized {@link ApiResponse} wrapping {@link AuthProvidersView}.
+     */
+    @GetMapping("/providers")
+    @Operation(
+            summary = "Consultar proveedores de autenticación activos",
+            description = "Indica al frontend si Google OAuth 2.0 está activo (y su URL de inicio) y si el fallback dev-login está habilitado."
+    )
+    public ResponseEntity<ApiResponse<AuthProvidersView>> getProviders(HttpServletRequest request) {
+        boolean devLoginEnabled = environment.acceptsProfiles(Profiles.of("dev"));
+        AuthProvidersView view = new AuthProvidersView(
+                oauth2ProvidersStatus.googleEnabled(),
+                oauth2ProvidersStatus.googleAuthorizationUrl(),
+                devLoginEnabled
+        );
+        return ResponseEntity.ok(ApiResponse.ok(
+                "Proveedores de autenticación obtenidos exitosamente",
+                request.getRequestURI(),
+                view
+        ));
+    }
+
+    /**
+     * Immutable DTO describing currently available login strategies for the frontend.
+     *
+     * @param googleEnabled          whether Google OAuth 2.0 login is enabled.
+     * @param googleAuthorizationUrl endpoint to initiate Google OAuth 2.0 login (or {@code null}).
+     * @param devLoginEnabled        whether {@code POST /api/v1/auth/dev-login} is active ({@code dev} only).
+     */
+    public record AuthProvidersView(
+            boolean googleEnabled,
+            String googleAuthorizationUrl,
+            boolean devLoginEnabled
+    ) {
     }
 
     /**

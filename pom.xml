@@ -35,10 +35,14 @@
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
 
-        <!-- Security: Spring Security 7, Nimbus JWT (Jackson-2 free), Bucket4j + Caffeine Rate Limiting -->
+        <!-- Security: Spring Security 7, OAuth 2.0 Client, Nimbus JWT (Jackson-2 free), Bucket4j + Caffeine Rate Limiting -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-oauth2-client</artifactId>
         </dependency>
         <dependency>
             <groupId>com.nimbusds</groupId>
