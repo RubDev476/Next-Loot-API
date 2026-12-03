@@ -51,7 +51,9 @@ public class UpdateAvatarUseCase {
 
         user.assertEnabled();
 
-        String uploadedUrl = imageStoragePort.uploadImage(imageRequest);
+        // Bind deterministic asset key so Cloudinary overwrites the previous avatar in place.
+        ImageUploadRequest keyedRequest = imageRequest.withAssetKey("user-" + user.getId());
+        String uploadedUrl = imageStoragePort.uploadImage(keyedRequest);
         user.updateCustomAvatar(uploadedUrl);
 
         User saved = userRepository.save(user);

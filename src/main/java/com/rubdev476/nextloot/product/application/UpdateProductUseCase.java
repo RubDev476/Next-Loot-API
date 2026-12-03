@@ -116,7 +116,10 @@ public class UpdateProductUseCase {
             throw ex;
         }
 
-        String uploadedUrl = imageStoragePort.uploadImage(imageRequest);
+        // Bind deterministic asset key so Cloudinary overwrites the previous product image in place.
+        String uploadedUrl = imageStoragePort.uploadImage(
+                imageRequest.withAssetKey("product-" + product.getId())
+        );
         product.updateImage(actor.getId(), uploadedUrl);
 
         Product saved = productRepository.save(product);

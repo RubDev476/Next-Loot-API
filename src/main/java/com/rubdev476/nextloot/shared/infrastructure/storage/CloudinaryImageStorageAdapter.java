@@ -8,6 +8,7 @@ import com.rubdev476.nextloot.shared.domain.ImageUploadRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -46,14 +47,19 @@ public class CloudinaryImageStorageAdapter implements ImageStoragePort {
                 "api_secret", apiSecret,
                 "secure", true
         ));
-        this.baseFolder = baseFolder;
+        this.baseFolder = (baseFolder == null || baseFolder.isBlank())
+                ? "nextloot"
+                : baseFolder.trim().replaceAll("^/+|/+$", "");
         this.magicBytesValidator = magicBytesValidator;
-        log.info("Cloudinary image storage ACTIVE (cloud='{}', baseFolder='{}')", cloudName, baseFolder);
+        log.info("Cloudinary image storage ACTIVE (cloud='{}', baseFolder='{}')", cloudName, this.baseFolder);
     }
 
     /**
      * Validates binary image integrity via {@link ImageMagicBytesValidator} and uploads the
-     * image bytes to Cloudinary under {@code <baseFolder>/<category>}.
+     * image bytes to Cloudinary under {@code <baseFolder>/<category>}. When {@code assetKey}
+     * is present, configures a deterministic {@code public_id} with {@code overwrite=true}
+     * and {@code invalidate=true} so previous versions are replaced in place without leaving
+     * orphaned files.
      *
      * @param request immutable binary image upload request.
      * @return Cloudinary HTTPS {@code secure_url}.
@@ -63,22 +69,27 @@ public class CloudinaryImageStorageAdapter implements ImageStoragePort {
         String detectedMime = magicBytesValidator.validateAndDetectMimeType(request);
         String targetFolder = baseFolder + "/" + request.category().subFolder();
 
+        Map<String, Object> uploadOptions = new HashMap<>();
+        uploadOptions.put("folder", targetFolder);
+        uploadOptions.put("resource_type", "image");
+        if (request.assetKey() != null) {
+            // Deterministic public_id + overwrite prevents orphaned files when users update images.
+            uploadOptions.put("public_id", request.assetKey());
+            uploadOptions.put("overwrite", true);
+            uploadOptions.put("invalidate", true);
+            uploadOptions.put("unique_filename", false);
+        }
+
         try {
-            Map<?, ?> result = cloudinary.uploader().upload(
-                    request.content(),
-                    ObjectUtils.asMap(
-                            "folder", targetFolder,
-                            "resource_type", "image"
-                    )
-            );
+            Map<?, ?> result = cloudinary.uploader().upload(request.content(), uploadOptions);
             Object secureUrl = result.get("secure_url");
             if (secureUrl == null || secureUrl.toString().isBlank()) {
                 log.error("Cloudinary returned empty secure_url for file '{}'", request.originalFilename());
                 throw new IllegalStateException("Error al procesar la imagen en el servicio de almacenamiento");
             }
             String url = secureUrl.toString();
-            log.info("Uploaded '{}' ({}, {} bytes) to Cloudinary folder '{}'",
-                    request.originalFilename(), detectedMime, request.sizeInBytes(), targetFolder);
+            log.info("Uploaded '{}' ({}, {} bytes) to Cloudinary folder '{}' (assetKey={})",
+                    request.originalFilename(), detectedMime, request.sizeInBytes(), targetFolder, request.assetKey());
             return url;
         } catch (BadRequestException ex) {
             throw ex;

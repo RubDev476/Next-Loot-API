@@ -96,7 +96,8 @@ class ProductUseCasesTest {
         ImageUploadRequest img = new ImageUploadRequest("gpu.png", "image/png", png, ImageCategory.PRODUCT);
 
         when(userRepository.findById(seller.getId())).thenReturn(Optional.of(seller));
-        when(imageStoragePort.uploadImage(img)).thenReturn("https://images.unsplash.com/gpu");
+        when(imageStoragePort.uploadImage(any(ImageUploadRequest.class)))
+                .thenReturn("https://images.unsplash.com/gpu");
         when(productRepository.save(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
 
         CreatedProductView created = createProductUseCase.execute(seller.getId(), new CreateProductCommand(
@@ -112,6 +113,7 @@ class ProductUseCasesTest {
         assertThat(created.name()).isEqualTo("RTX 4080 Super");
         assertThat(created.price()).isEqualByComparingTo("999.00");
         assertThat(meterRegistry.get("nextloot.products.created").counter().count()).isEqualTo(1.0);
+        verify(imageStoragePort).uploadImage(img.withAssetKey("product-" + created.id()));
     }
 
     @Test

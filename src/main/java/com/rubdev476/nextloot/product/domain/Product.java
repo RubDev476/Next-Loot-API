@@ -93,12 +93,51 @@ public class Product {
             ProductCategory category,
             ProductAvailability availability
     ) {
+        return createWithId(
+                UUID.randomUUID(),
+                sellerId,
+                name,
+                description,
+                price,
+                location,
+                imageUrl,
+                category,
+                availability
+        );
+    }
+
+    /**
+     * Static Factory Method publishing a new listing with a pre-generated UUID (used when
+     * cloud storage requires the product ID upfront to bind a deterministic {@code public_id}).
+     *
+     * @param id           pre-generated product UUID.
+     * @param sellerId     UUID of the authenticated seller.
+     * @param name         listing title.
+     * @param description  hardware condition and specifications.
+     * @param price        validated positive {@link Money} price.
+     * @param location     pickup/shipping location.
+     * @param imageUrl     validated HTTPS image URL from {@code ImageStoragePort}.
+     * @param category     hardware category.
+     * @param availability initial availability (defaults to {@link ProductAvailability#DISPONIBLE}).
+     * @return newly created {@link Product} aggregate.
+     */
+    public static Product createWithId(
+            UUID id,
+            UUID sellerId,
+            String name,
+            String description,
+            Money price,
+            String location,
+            String imageUrl,
+            ProductCategory category,
+            ProductAvailability availability
+    ) {
         if (category == null) {
             throw new BadRequestException("La categoría del producto es obligatoria");
         }
         Instant now = Instant.now();
         return new Product(
-                UUID.randomUUID(),
+                id,
                 sellerId,
                 null,
                 name,

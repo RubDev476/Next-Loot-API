@@ -66,9 +66,14 @@ public class CreateProductUseCase {
         seller.assertEnabled();
 
         Money validatedPrice = Money.of(command.price());
-        String uploadedImageUrl = imageStoragePort.uploadImage(command.image());
+        // Pre-generate product UUID so initial upload and future replacements overwrite the same Cloudinary asset.
+        UUID productId = UUID.randomUUID();
+        String uploadedImageUrl = imageStoragePort.uploadImage(
+                command.image().withAssetKey("product-" + productId)
+        );
 
-        Product product = Product.create(
+        Product product = Product.createWithId(
+                productId,
                 seller.getId(),
                 command.name(),
                 command.description(),

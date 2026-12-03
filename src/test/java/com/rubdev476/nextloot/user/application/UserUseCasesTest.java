@@ -109,13 +109,15 @@ class UserUseCasesTest {
         ImageUploadRequest uploadRequest = new ImageUploadRequest("avatar.png", "image/png", pngBytes, ImageCategory.AVATAR);
 
         when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
-        when(imageStoragePort.uploadImage(uploadRequest)).thenReturn("https://images.unsplash.com/custom-avatar");
+        when(imageStoragePort.uploadImage(any(ImageUploadRequest.class)))
+                .thenReturn("https://images.unsplash.com/custom-avatar");
         when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
         OwnUserProfileView view = updateAvatarUseCase.execute(user.getId(), uploadRequest);
 
         assertThat(view.avatarUrl()).isEqualTo("https://images.unsplash.com/custom-avatar");
         assertThat(view.avatarCustomized()).isTrue();
+        verify(imageStoragePort).uploadImage(uploadRequest.withAssetKey("user-" + user.getId()));
     }
 
     @Test

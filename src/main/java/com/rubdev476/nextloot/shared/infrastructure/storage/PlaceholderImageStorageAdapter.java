@@ -49,8 +49,8 @@ public class PlaceholderImageStorageAdapter implements ImageStoragePort {
                 ? DEFAULT_AVATAR_URL
                 : DEFAULT_PRODUCT_URL;
 
-        log.info("Simulated upload for '{}' ({}, {} bytes, category={}) -> returning Unsplash placeholder URL",
-                request.originalFilename(), detectedMime, request.sizeInBytes(), request.category());
+        log.info("Simulated upload for '{}' ({}, {} bytes, category={}, assetKey={}) -> returning Unsplash placeholder URL",
+                request.originalFilename(), detectedMime, request.sizeInBytes(), request.category(), request.assetKey());
         return placeholderUrl;
     }
 
