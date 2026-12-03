@@ -20,8 +20,8 @@ import java.util.UUID;
 /**
  * Application Use Case executing seller product edits ({@code PATCH /api/v1/products/{id}})
  * and listing image replacements ({@code PUT /api/v1/products/{id}/image}).
- * Enforces {@code ROLE_PROVEEDOR}, domain ownership ({@code product.assertOwnedBy(actorId)}
- * against OWASP API1 BOLA/IDOR), optimistic locking ({@code @Version}), and Micrometer BOLA telemetry.
+ * Enforces domain ownership ({@code product.assertOwnedBy(actorId)} against OWASP API1 BOLA/IDOR),
+ * optimistic locking ({@code @Version}), and Micrometer BOLA telemetry.
  */
 @Service
 public class UpdateProductUseCase {
@@ -129,9 +129,6 @@ public class UpdateProductUseCase {
         User actor = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
         actor.assertEnabled();
-        if (!actor.isProvider()) {
-            throw new ForbiddenOperationException("Necesitas el rol PROVEEDOR para editar productos");
-        }
         return actor;
     }
 }

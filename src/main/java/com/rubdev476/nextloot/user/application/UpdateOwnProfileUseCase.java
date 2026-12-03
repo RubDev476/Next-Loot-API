@@ -47,12 +47,12 @@ public class UpdateOwnProfileUseCase {
                 command.name(),
                 command.phone(),
                 command.userType(),
-                command.roles()
+                command.businessProfile()
         );
 
         User saved = userRepository.save(user);
-        log.info("Updated own profile for user={} (userType={}, roles={}, profileCompleted={})",
-                saved.getId(), saved.getUserType(), saved.getRoles(), saved.isProfileCompleted());
+        log.info("Updated own profile for user={} (userType={}, hasBusinessProfile={}, profileCompleted={})",
+                saved.getId(), saved.getUserType(), saved.getBusinessProfile() != null, saved.isProfileCompleted());
 
         return OwnUserProfileView.from(saved);
     }

@@ -134,8 +134,8 @@ public class UserController {
     @PatchMapping("/me")
     @Operation(
             summary = "Actualizar mi perfil / completar onboarding",
-            description = "Permite editar nombre, teléfono, tipo de usuario (PARTICULAR/EMPRESA) y activar o ajustar roles "
-                    + "(solo ROLE_CLIENTE y ROLE_PROVEEDOR). Marca profileCompleted en true.",
+            description = "Permite editar nombre, teléfono, tipo de usuario (PARTICULAR/EMPRESA) y, para cuentas EMPRESA, "
+                    + "la información comercial (businessProfile). Marca profileCompleted en true.",
             parameters = {
                     @Parameter(
                             name = "X-Dev-User-Id",

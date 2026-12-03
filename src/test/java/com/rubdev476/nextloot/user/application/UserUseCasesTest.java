@@ -6,6 +6,7 @@ import com.rubdev476.nextloot.shared.domain.ImageStoragePort;
 import com.rubdev476.nextloot.shared.domain.ImageUploadRequest;
 import com.rubdev476.nextloot.shared.domain.ResourceNotFoundException;
 import com.rubdev476.nextloot.user.domain.AuthProvider;
+import com.rubdev476.nextloot.user.domain.BusinessProfile;
 import com.rubdev476.nextloot.user.domain.OAuthUserProfile;
 import com.rubdev476.nextloot.user.domain.Role;
 import com.rubdev476.nextloot.user.domain.User;
@@ -18,7 +19,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -75,21 +75,28 @@ class UserUseCasesTest {
     }
 
     @Test
-    void updateOwnProfile_savesAndReturnsUpdatedView_whenValidCommandProvided() {
+    void updateOwnProfile_savesEmpresaWithBusinessProfile_whenValidCommandProvided() {
         User user = User.registerFromOAuth(new OAuthUserProfile(
                 AuthProvider.GOOGLE, "sub-2", "alex@nextloot.io", "Alex", null
         ));
         when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
         when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        OwnUserProfileView view = updateOwnProfileUseCase.execute(
-                user.getId(),
-                new UpdateOwnProfileCommand("Alex Builder", "+52 33 1234 5678", UserType.PARTICULAR, Set.of(Role.ROLE_PROVEEDOR))
+        BusinessProfile bp = new BusinessProfile(
+                "Ensambles custom", "Zapopan, Jalisco", "Lun-Vie 10-19", "https://alexbuilder.mx"
         );
 
-        assertThat(view.name()).isEqualTo("Alex Builder");
+        OwnUserProfileView view = updateOwnProfileUseCase.execute(
+                user.getId(),
+                new UpdateOwnProfileCommand("Alex Builder Store", "+52 33 1234 5678", UserType.EMPRESA, bp)
+        );
+
+        assertThat(view.name()).isEqualTo("Alex Builder Store");
+        assertThat(view.userType()).isEqualTo(UserType.EMPRESA);
+        assertThat(view.businessProfile()).isNotNull();
+        assertThat(view.businessProfile().address()).isEqualTo("Zapopan, Jalisco");
         assertThat(view.profileCompleted()).isTrue();
-        assertThat(view.roles()).containsExactly(Role.ROLE_PROVEEDOR);
+        assertThat(view.roles()).containsExactly(Role.ROLE_USER);
         verify(userRepository).save(user);
     }
 

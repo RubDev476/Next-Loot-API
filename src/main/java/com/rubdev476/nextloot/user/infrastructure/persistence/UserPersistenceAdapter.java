@@ -1,8 +1,10 @@
 package com.rubdev476.nextloot.user.infrastructure.persistence;
 
 import com.rubdev476.nextloot.user.domain.AuthProvider;
+import com.rubdev476.nextloot.user.domain.BusinessProfile;
 import com.rubdev476.nextloot.user.domain.User;
 import com.rubdev476.nextloot.user.domain.UserRepositoryPort;
+import com.rubdev476.nextloot.user.domain.UserType;
 import org.springframework.stereotype.Repository;
 
 import java.util.Collections;
@@ -88,6 +90,18 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
      * @return pure domain {@link User}.
      */
     private User toDomain(UserJpaEntity entity) {
+        BusinessProfile businessProfile = null;
+        if (entity.getUserType() == UserType.EMPRESA
+                && entity.getBusinessDescription() != null
+                && entity.getBusinessAddress() != null) {
+            businessProfile = new BusinessProfile(
+                    entity.getBusinessDescription(),
+                    entity.getBusinessAddress(),
+                    entity.getBusinessHours(),
+                    entity.getWebsiteUrl()
+            );
+        }
+
         return User.reconstitute(
                 entity.getId(),
                 entity.getOauthProvider(),
@@ -98,6 +112,7 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
                 entity.getAvatarUrl(),
                 entity.isAvatarCustomized(),
                 entity.getUserType(),
+                businessProfile,
                 entity.isVerified(),
                 entity.isProfileCompleted(),
                 entity.isEnabled(),
@@ -123,6 +138,20 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
         entity.setAvatarUrl(user.getAvatarUrl());
         entity.setAvatarCustomized(user.isAvatarCustomized());
         entity.setUserType(user.getUserType());
+
+        BusinessProfile bp = user.getBusinessProfile();
+        if (bp != null) {
+            entity.setBusinessDescription(bp.description());
+            entity.setBusinessAddress(bp.address());
+            entity.setBusinessHours(bp.businessHours());
+            entity.setWebsiteUrl(bp.websiteUrl());
+        } else {
+            entity.setBusinessDescription(null);
+            entity.setBusinessAddress(null);
+            entity.setBusinessHours(null);
+            entity.setWebsiteUrl(null);
+        }
+
         entity.setVerified(user.isVerified());
         entity.setProfileCompleted(user.isProfileCompleted());
         entity.setEnabled(user.isEnabled());

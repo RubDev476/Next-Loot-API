@@ -207,8 +207,8 @@ public class ProductController {
      */
     @GetMapping("/users/me/products")
     @Operation(
-            summary = "Listar mis publicaciones (PROVEEDOR)",
-            description = "Devuelve todas las publicaciones no eliminadas del vendedor autenticado (incluye AGOTADO y PROXIMAMENTE).",
+            summary = "Listar mis publicaciones",
+            description = "Devuelve todas las publicaciones no eliminadas del usuario autenticado (incluye AGOTADO y PROXIMAMENTE).",
             parameters = {
                     @Parameter(
                             name = "X-Dev-User-Id",
@@ -246,8 +246,8 @@ public class ProductController {
      */
     @PostMapping(value = "/products", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(
-            summary = "Publicar un nuevo producto (PROVEEDOR)",
-            description = "Crea una publicación con validación real de Magic Bytes en la imagen. "
+            summary = "Publicar un nuevo producto",
+            description = "Crea una publicación para cualquier usuario autenticado con validación real de Magic Bytes en la imagen. "
                     + "Soporta la cabecera opcional Idempotency-Key para evitar publicaciones duplicadas.",
             parameters = {
                     @Parameter(
@@ -313,7 +313,7 @@ public class ProductController {
      */
     @PatchMapping("/products/{id}")
     @Operation(
-            summary = "Editar producto propio (PROVEEDOR + Dueño)",
+            summary = "Editar producto propio (Dueño)",
             description = "Actualiza parcialmente los campos del producto. Valida ownership (BOLA) y concurrencia optimista (@Version).",
             parameters = {
                     @Parameter(
@@ -350,7 +350,7 @@ public class ProductController {
      */
     @PutMapping(value = "/products/{id}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(
-            summary = "Reemplazar imagen del producto (PROVEEDOR + Dueño)",
+            summary = "Reemplazar imagen del producto (Dueño)",
             description = "Valida ownership (BOLA) y Magic Bytes binarios antes de subir la nueva imagen.",
             parameters = {
                     @Parameter(

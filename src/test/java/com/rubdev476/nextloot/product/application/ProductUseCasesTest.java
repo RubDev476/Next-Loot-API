@@ -24,6 +24,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.EnumSet;
 import java.util.Optional;
 import java.util.UUID;
@@ -62,19 +63,35 @@ class ProductUseCasesTest {
         deleteProductUseCase = new DeleteProductUseCase(productRepository, userRepository, businessMetrics);
     }
 
-    private User createProviderUser(String email) {
-        User user = User.registerFromOAuth(new OAuthUserProfile(AuthProvider.GOOGLE, email, email, "Seller", null));
-        user.updateOwnProfile("Seller", "+52 55 1234 5678", UserType.EMPRESA, EnumSet.of(Role.ROLE_CLIENTE, Role.ROLE_PROVEEDOR));
-        return user;
+    private User createActiveUser(String email) {
+        return User.registerFromOAuth(new OAuthUserProfile(AuthProvider.GOOGLE, email, email, "Gamer User", null));
     }
 
-    private User createClientOnlyUser(String email) {
-        return User.registerFromOAuth(new OAuthUserProfile(AuthProvider.GOOGLE, email, email, "Buyer", null));
+    private User createDisabledUser(String email) {
+        Instant now = Instant.now();
+        return User.reconstitute(
+                UUID.randomUUID(),
+                AuthProvider.GOOGLE,
+                email,
+                "Disabled User",
+                email,
+                null,
+                null,
+                false,
+                UserType.PARTICULAR,
+                null,
+                false,
+                true,
+                false,
+                EnumSet.of(Role.ROLE_USER),
+                now,
+                now
+        );
     }
 
     @Test
-    void createProduct_savesAndIncrementsMetric_whenProviderValid() {
-        User seller = createProviderUser("seller@nextloot.io");
+    void createProduct_savesAndIncrementsMetric_whenAnyActiveRoleUserPublishes() {
+        User seller = createActiveUser("seller@nextloot.io");
         byte[] png = new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A};
         ImageUploadRequest img = new ImageUploadRequest("gpu.png", "image/png", png, ImageCategory.PRODUCT);
 
@@ -98,24 +115,24 @@ class ProductUseCasesTest {
     }
 
     @Test
-    void createProduct_throwsForbidden_whenUserLacksProviderRole() {
-        User clientOnly = createClientOnlyUser("buyer@nextloot.io");
+    void createProduct_throwsForbidden_whenUserAccountDisabled() {
+        User disabled = createDisabledUser("banned@nextloot.io");
         byte[] png = new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A};
         ImageUploadRequest img = new ImageUploadRequest("gpu.png", "image/png", png, ImageCategory.PRODUCT);
-        when(userRepository.findById(clientOnly.getId())).thenReturn(Optional.of(clientOnly));
+        when(userRepository.findById(disabled.getId())).thenReturn(Optional.of(disabled));
 
-        assertThatThrownBy(() -> createProductUseCase.execute(clientOnly.getId(), new CreateProductCommand(
+        assertThatThrownBy(() -> createProductUseCase.execute(disabled.getId(), new CreateProductCommand(
                 "RTX 4080", "Desc valida de prueba", new BigDecimal("800"), "CDMX",
                 ProductCategory.TARJETAS_GRAFICAS, null, img
         )))
                 .isInstanceOf(ForbiddenOperationException.class)
-                .hasMessageContaining("PROVEEDOR");
+                .hasMessageContaining("deshabilitada");
     }
 
     @Test
     void updateDetails_recordsBolaMetricAndThrowsForbidden_whenNonOwnerAttemptsEdit() {
-        User owner = createProviderUser("owner@nextloot.io");
-        User attacker = createProviderUser("attacker@nextloot.io");
+        User owner = createActiveUser("owner@nextloot.io");
+        User attacker = createActiveUser("attacker@nextloot.io");
         Product product = Product.create(
                 owner.getId(), "Monitor OLED", "Panel 240Hz excelente estado",
                 Money.of(new BigDecimal("580")), "Monterrey", "https://img/m.jpg",
@@ -137,7 +154,7 @@ class ProductUseCasesTest {
 
     @Test
     void deleteProduct_softDeletesAndSaves_whenOwnerDeletes() {
-        User owner = createProviderUser("owner2@nextloot.io");
+        User owner = createActiveUser("owner2@nextloot.io");
         Product product = Product.create(
                 owner.getId(), "Mouse Wireless", "60 gramos sensor HERO 2",
                 Money.of(new BigDecimal("115")), "CDMX", "https://img/m.jpg",

@@ -2,9 +2,9 @@ package com.rubdev476.nextloot.user.infrastructure.web;
 
 import com.rubdev476.nextloot.shared.domain.BadRequestException;
 import com.rubdev476.nextloot.shared.domain.CurrentUserProvider;
-import com.rubdev476.nextloot.shared.domain.ForbiddenOperationException;
 import com.rubdev476.nextloot.shared.domain.ResourceNotFoundException;
 import com.rubdev476.nextloot.shared.infrastructure.web.GlobalExceptionHandler;
+import com.rubdev476.nextloot.user.application.BusinessProfileView;
 import com.rubdev476.nextloot.user.application.GetUserProfileUseCase;
 import com.rubdev476.nextloot.user.application.OwnUserProfileView;
 import com.rubdev476.nextloot.user.application.PublicUserProfileView;
@@ -55,7 +55,7 @@ class UserControllerMvcTest {
     private CurrentUserProvider currentUserProvider;
 
     @Test
-    void getPublicProfile_returns200WithApiResponse_whenSellerExists() throws Exception {
+    void getPublicProfile_returns200WithBusinessProfile_whenEmpresaExists() throws Exception {
         UUID sellerId = UUID.fromString("11111111-1111-4111-8111-111111111101");
         PublicUserProfileView view = new PublicUserProfileView(
                 sellerId,
@@ -64,8 +64,9 @@ class UserControllerMvcTest {
                 "+52 55 4912 8841",
                 "https://images.unsplash.com/avatar.jpg",
                 UserType.EMPRESA,
+                new BusinessProfileView("Tienda GPUs", "CDMX", "Lun-Sáb 10-20", "https://nexustech.io"),
                 true,
-                List.of(Role.ROLE_CLIENTE, Role.ROLE_PROVEEDOR),
+                List.of(Role.ROLE_USER),
                 3L,
                 Instant.now()
         );
@@ -76,6 +77,7 @@ class UserControllerMvcTest {
                 .andExpect(jsonPath("$.error").value(false))
                 .andExpect(jsonPath("$.status").value(200))
                 .andExpect(jsonPath("$.data.name").value("Nexus Tech Hardware"))
+                .andExpect(jsonPath("$.data.businessProfile.websiteUrl").value("https://nexustech.io"))
                 .andExpect(jsonPath("$.data.activeProductsCount").value(3));
     }
 
@@ -92,22 +94,24 @@ class UserControllerMvcTest {
     }
 
     @Test
-    void updateOwnProfile_returns403_whenPrivilegeEscalationAttempted() throws Exception {
+    void updateOwnProfile_returns400_whenEmpresaMissingBusinessProfile() throws Exception {
         UUID userId = UUID.fromString("11111111-1111-4111-8111-111111111102");
         when(currentUserProvider.getCurrentUserId()).thenReturn(userId);
         when(updateOwnProfileUseCase.execute(eq(userId), any()))
-                .thenThrow(new ForbiddenOperationException("No tienes permiso para asignarte el rol solicitado"));
+                .thenThrow(new BadRequestException(
+                        "Las cuentas tipo EMPRESA deben incluir información comercial (descripción y dirección)"
+                ));
 
         mockMvc.perform(patch("/api/v1/users/me")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "roles": ["ROLE_CLIENTE", "ROLE_ADMIN"]
+                                  "userType": "EMPRESA"
                                 }
                                 """))
-                .andExpect(status().isForbidden())
+                .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value(true))
-                .andExpect(jsonPath("$.status").value(403));
+                .andExpect(jsonPath("$.status").value(400));
     }
 
     @Test
@@ -137,10 +141,11 @@ class UserControllerMvcTest {
                 "https://images.unsplash.com/new-avatar",
                 true,
                 UserType.EMPRESA,
+                new BusinessProfileView("Tienda GPUs", "CDMX", "Lun-Sáb", "https://nexustech.io"),
                 true,
                 true,
                 true,
-                List.of(Role.ROLE_CLIENTE, Role.ROLE_PROVEEDOR),
+                List.of(Role.ROLE_USER),
                 Instant.now(),
                 Instant.now()
         );

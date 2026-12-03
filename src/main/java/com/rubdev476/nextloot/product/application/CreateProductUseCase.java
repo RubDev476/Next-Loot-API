@@ -3,7 +3,6 @@ package com.rubdev476.nextloot.product.application;
 import com.rubdev476.nextloot.product.domain.Money;
 import com.rubdev476.nextloot.product.domain.Product;
 import com.rubdev476.nextloot.product.domain.ProductRepositoryPort;
-import com.rubdev476.nextloot.shared.domain.ForbiddenOperationException;
 import com.rubdev476.nextloot.shared.domain.ImageStoragePort;
 import com.rubdev476.nextloot.shared.domain.ResourceNotFoundException;
 import com.rubdev476.nextloot.shared.infrastructure.observability.BusinessMetrics;
@@ -18,7 +17,7 @@ import java.util.UUID;
 
 /**
  * Application Use Case publishing a new hardware/gaming product listing
- * ({@code POST /api/v1/products}). Enforces {@code ROLE_PROVEEDOR} authorization (OWASP API5),
+ * ({@code POST /api/v1/products}). Any active authenticated member may publish listings;
  * validates image Magic Bytes via {@link ImageStoragePort}, persists the {@link Product}
  * aggregate, and increments the {@code nextloot.products.created} Micrometer counter.
  */
@@ -65,9 +64,6 @@ public class CreateProductUseCase {
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
 
         seller.assertEnabled();
-        if (!seller.isProvider()) {
-            throw new ForbiddenOperationException("Necesitas activar el rol PROVEEDOR para publicar productos");
-        }
 
         Money validatedPrice = Money.of(command.price());
         String uploadedImageUrl = imageStoragePort.uploadImage(command.image());

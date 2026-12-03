@@ -71,6 +71,18 @@ public class UserJpaEntity {
     @Column(name = "user_type", nullable = false, length = 20)
     private UserType userType;
 
+    @Column(name = "business_description", length = 300)
+    private String businessDescription;
+
+    @Column(name = "business_address", length = 180)
+    private String businessAddress;
+
+    @Column(name = "business_hours", length = 120)
+    private String businessHours;
+
+    @Column(name = "website_url", length = 255)
+    private String websiteUrl;
+
     @Column(name = "verified", nullable = false)
     private boolean verified;
 

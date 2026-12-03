@@ -48,7 +48,7 @@ public record UpdateProductRequest(
         @Schema(description = "Disponibilidad: DISPONIBLE, AGOTADO o PROXIMAMENTE")
         ProductAvailability availability,
 
-        @Schema(description = "Versión optimista opcional para detectar ediciones concurrentes (409 Conflict)", example = "0")
+        @Schema(description = "Versión optimista opcional para detectar ediciones concurrentes (409 Conflict)")
         Long expectedVersion
 ) {
 

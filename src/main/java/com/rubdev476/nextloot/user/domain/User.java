@@ -14,7 +14,7 @@ import java.util.UUID;
  * Rich Domain Aggregate Root representing a NextLoot marketplace user (pure Java, zero
  * Spring or JPA dependencies — Hexagonal Architecture + Tactical DDD).
  * Encapsulates onboarding completion, hybrid avatar ownership, account status checks,
- * and OWASP API3 role self-assignment guards.
+ * and {@link UserType} / {@link BusinessProfile} invariants.
  */
 public class User {
 
@@ -28,6 +28,7 @@ public class User {
     private final String email;
     private final boolean verified;
     private final boolean enabled;
+    private final Set<Role> roles;
     private final Instant createdAt;
 
     private String name;
@@ -35,8 +36,8 @@ public class User {
     private String avatarUrl;
     private boolean avatarCustomized;
     private UserType userType;
+    private BusinessProfile businessProfile;
     private boolean profileCompleted;
-    private Set<Role> roles;
     private Instant updatedAt;
 
     private User(
@@ -49,6 +50,7 @@ public class User {
             String avatarUrl,
             boolean avatarCustomized,
             UserType userType,
+            BusinessProfile businessProfile,
             boolean verified,
             boolean profileCompleted,
             boolean enabled,
@@ -65,6 +67,7 @@ public class User {
         this.avatarUrl = avatarUrl;
         this.avatarCustomized = avatarCustomized;
         this.userType = Objects.requireNonNull(userType, "userType must not be null");
+        this.businessProfile = businessProfile;
         this.verified = verified;
         this.profileCompleted = profileCompleted;
         this.enabled = enabled;
@@ -75,8 +78,8 @@ public class User {
 
     /**
      * Static Factory Method registering a brand-new user from an OAuth 2.0 login.
-     * Applies the principle of least privilege: starts with {@link Role#ROLE_CLIENTE},
-     * {@link UserType#PARTICULAR}, {@code profileCompleted = false}, and {@code avatarCustomized = false}.
+     * Starts with {@link Role#ROLE_USER}, {@link UserType#PARTICULAR}, {@code businessProfile = null},
+     * {@code profileCompleted = false}, and {@code avatarCustomized = false}.
      *
      * @param profile normalized OAuth profile claims.
      * @return newly created {@link User} aggregate ready for persistence.
@@ -98,10 +101,11 @@ public class User {
                 profile.avatarUrl(),
                 false,
                 UserType.PARTICULAR,
+                null,
                 false,
                 false,
                 true,
-                EnumSet.of(Role.ROLE_CLIENTE),
+                EnumSet.of(Role.ROLE_USER),
                 now,
                 now
         );
@@ -119,10 +123,11 @@ public class User {
      * @param avatarUrl        profile picture HTTPS URL (nullable).
      * @param avatarCustomized whether the user uploaded a custom avatar.
      * @param userType         account classification ({@code PARTICULAR} or {@code EMPRESA}).
+     * @param businessProfile  optional storefront details (non-null only for {@code EMPRESA}).
      * @param verified         verified community badge flag.
      * @param profileCompleted whether post-OAuth onboarding has been completed.
      * @param enabled          account active flag.
-     * @param roles            assigned roles set (must be non-empty).
+     * @param roles            assigned roles set (defaults to {@link Role#ROLE_USER} if empty).
      * @param createdAt        creation timestamp.
      * @param updatedAt        last update timestamp.
      * @return reconstituted {@link User} domain entity.
@@ -137,6 +142,7 @@ public class User {
             String avatarUrl,
             boolean avatarCustomized,
             UserType userType,
+            BusinessProfile businessProfile,
             boolean verified,
             boolean profileCompleted,
             boolean enabled,
@@ -145,7 +151,7 @@ public class User {
             Instant updatedAt
     ) {
         Set<Role> safeRoles = (roles == null || roles.isEmpty())
-                ? EnumSet.of(Role.ROLE_CLIENTE)
+                ? EnumSet.of(Role.ROLE_USER)
                 : EnumSet.copyOf(roles);
 
         return new User(
@@ -158,6 +164,7 @@ public class User {
                 avatarUrl,
                 avatarCustomized,
                 userType,
+                businessProfile,
                 verified,
                 profileCompleted,
                 enabled,
@@ -168,21 +175,24 @@ public class User {
     }
 
     /**
-     * Applies partial or full self-service profile updates (including post-OAuth onboarding)
-     * while enforcing domain invariants and OWASP API3 privilege-escalation protection.
+     * Applies self-service profile updates and post-OAuth onboarding while enforcing
+     * {@link UserType} / {@link BusinessProfile} domain invariants. Roles are intentionally
+     * immutable from self-service endpoints to eliminate privilege escalation (OWASP API3).
+     * <ul>
+     *   <li>{@code PARTICULAR}: rejects incoming {@code businessProfile} and clears any previous business data.</li>
+     *   <li>{@code EMPRESA}: requires a valid {@link BusinessProfile} (either newly provided or already stored).</li>
+     * </ul>
      *
-     * @param newName        updated display name (optional; kept unchanged if null).
-     * @param newPhone       updated phone number (optional; blank clears phone, null keeps current).
-     * @param newUserType    updated account type (optional; kept unchanged if null).
-     * @param requestedRoles updated self-assignable roles (optional; kept unchanged if null).
-     * @throws ForbiddenOperationException if the account is disabled or requests a privileged role like {@link Role#ROLE_ADMIN}.
-     * @throws BadRequestException         if name/phone/roles violate domain constraints.
+     * @param newName            optional updated display name.
+     * @param newPhone           optional updated phone number (blank clears phone, null keeps current).
+     * @param newUserType        optional updated account type ({@code PARTICULAR} or {@code EMPRESA}).
+     * @param newBusinessProfile optional storefront profile (required when transitioning to {@code EMPRESA}).
      */
     public void updateOwnProfile(
             String newName,
             String newPhone,
             UserType newUserType,
-            Set<Role> requestedRoles
+            BusinessProfile newBusinessProfile
     ) {
         assertEnabled();
 
@@ -206,12 +216,26 @@ public class User {
             }
         }
 
-        if (newUserType != null) {
-            this.userType = newUserType;
-        }
-
-        if (requestedRoles != null) {
-            applySelfAssignableRoles(requestedRoles);
+        UserType targetType = (newUserType != null) ? newUserType : this.userType;
+        if (targetType == UserType.PARTICULAR) {
+            if (newBusinessProfile != null) {
+                throw new BadRequestException(
+                        "Los datos comerciales (businessProfile) solo están permitidos para cuentas tipo EMPRESA"
+                );
+            }
+            this.userType = UserType.PARTICULAR;
+            this.businessProfile = null;
+        } else {
+            BusinessProfile resolvedBusinessProfile = (newBusinessProfile != null)
+                    ? newBusinessProfile
+                    : this.businessProfile;
+            if (resolvedBusinessProfile == null) {
+                throw new BadRequestException(
+                        "Las cuentas tipo EMPRESA deben incluir información comercial (descripción y dirección)"
+                );
+            }
+            this.userType = UserType.EMPRESA;
+            this.businessProfile = resolvedBusinessProfile;
         }
 
         this.profileCompleted = true;
@@ -272,43 +296,6 @@ public class User {
         return role != null && this.roles.contains(role);
     }
 
-    /**
-     * Convenience guard indicating whether the user is allowed to sell products.
-     *
-     * @return {@code true} if the user holds {@link Role#ROLE_PROVEEDOR}.
-     */
-    public boolean isProvider() {
-        return hasRole(Role.ROLE_PROVEEDOR);
-    }
-
-    /**
-     * Validates and applies requested self-service roles while blocking privilege escalation
-     * (OWASP API3) and preserving any pre-existing {@link Role#ROLE_ADMIN} assignment.
-     *
-     * @param requestedRoles roles submitted by the authenticated user.
-     */
-    private void applySelfAssignableRoles(Set<Role> requestedRoles) {
-        if (requestedRoles.isEmpty()) {
-            throw new BadRequestException("Debes seleccionar al menos un rol (CLIENTE o PROVEEDOR)");
-        }
-
-        for (Role role : requestedRoles) {
-            if (role == null) {
-                throw new BadRequestException("Se envió un rol inválido");
-            }
-            if (!role.isSelfAssignable()) {
-                throw new ForbiddenOperationException("No tienes permiso para asignarte el rol solicitado");
-            }
-        }
-
-        EnumSet<Role> updated = EnumSet.copyOf(requestedRoles);
-        // Preserve ROLE_ADMIN if already assigned so an operator editing their profile keeps access.
-        if (this.roles.contains(Role.ROLE_ADMIN)) {
-            updated.add(Role.ROLE_ADMIN);
-        }
-        this.roles = updated;
-    }
-
     public UUID getId() {
         return id;
     }
@@ -343,6 +330,10 @@ public class User {
 
     public UserType getUserType() {
         return userType;
+    }
+
+    public BusinessProfile getBusinessProfile() {
+        return businessProfile;
     }
 
     public boolean isVerified() {

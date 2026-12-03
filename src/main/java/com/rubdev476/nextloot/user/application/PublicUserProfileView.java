@@ -10,8 +10,8 @@ import java.util.UUID;
 
 /**
  * Immutable read-model DTO (Java {@code record}) exposing public seller profile information
- * for {@code GET /api/v1/users/{id}}. Omits internal security metadata (OAuth IDs, onboarding
- * status, account flags) to respect minimal data exposure (OWASP API3).
+ * for {@code GET /api/v1/users/{id}}. Includes {@code businessProfile} for {@code EMPRESA}
+ * storefronts and omits internal security metadata (OWASP API3).
  *
  * @param id                  user public UUID.
  * @param name                public display name.
@@ -19,6 +19,7 @@ import java.util.UUID;
  * @param phone               optional contact phone number.
  * @param avatarUrl           profile picture HTTPS URL.
  * @param userType            {@code PARTICULAR} or {@code EMPRESA}.
+ * @param businessProfile     storefront details for {@code EMPRESA} accounts ({@code null} for {@code PARTICULAR}).
  * @param verified            community verified badge flag.
  * @param roles               sorted list of assigned roles.
  * @param activeProductsCount count of active, available listings published by this seller.
@@ -31,6 +32,7 @@ public record PublicUserProfileView(
         String phone,
         String avatarUrl,
         UserType userType,
+        BusinessProfileView businessProfile,
         boolean verified,
         List<Role> roles,
         long activeProductsCount,
@@ -55,6 +57,7 @@ public record PublicUserProfileView(
                 user.getPhone(),
                 user.getAvatarUrl(),
                 user.getUserType(),
+                BusinessProfileView.from(user.getBusinessProfile()),
                 user.isVerified(),
                 sortedRoles,
                 activeProductsCount,

@@ -22,6 +22,7 @@ import java.util.UUID;
  * @param avatarUrl        current profile avatar HTTPS URL.
  * @param avatarCustomized {@code true} if the user uploaded a custom avatar.
  * @param userType         {@code PARTICULAR} or {@code EMPRESA}.
+ * @param businessProfile  storefront details when {@code userType == EMPRESA} ({@code null} for {@code PARTICULAR}).
  * @param verified         community verified badge flag.
  * @param profileCompleted {@code false} until the user finishes post-OAuth onboarding.
  * @param enabled          account active flag.
@@ -38,6 +39,7 @@ public record OwnUserProfileView(
         String avatarUrl,
         boolean avatarCustomized,
         UserType userType,
+        BusinessProfileView businessProfile,
         boolean verified,
         boolean profileCompleted,
         boolean enabled,
@@ -65,6 +67,7 @@ public record OwnUserProfileView(
                 user.getAvatarUrl(),
                 user.isAvatarCustomized(),
                 user.getUserType(),
+                BusinessProfileView.from(user.getBusinessProfile()),
                 user.isVerified(),
                 user.isProfileCompleted(),
                 user.isEnabled(),

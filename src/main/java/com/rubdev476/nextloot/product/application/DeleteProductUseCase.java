@@ -15,9 +15,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.UUID;
 
 /**
- * Application Use Case executing Soft Delete ({@code deleted_at = NOW()}) on a seller-owned
- * product ({@code DELETE /api/v1/products/{id}}). Enforces {@code ROLE_PROVEEDOR} and domain
- * ownership ({@code assertOwnedBy}) while tracking blocked BOLA attempts via Micrometer.
+ * Application Use Case executing Soft Delete ({@code deleted_at = NOW()}) on an owner's
+ * product ({@code DELETE /api/v1/products/{id}}). Enforces domain ownership ({@code assertOwnedBy})
+ * while tracking blocked BOLA attempts via Micrometer.
  */
 @Service
 public class DeleteProductUseCase {
@@ -57,9 +57,6 @@ public class DeleteProductUseCase {
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
 
         actor.assertEnabled();
-        if (!actor.isProvider()) {
-            throw new ForbiddenOperationException("Necesitas el rol PROVEEDOR para eliminar productos");
-        }
 
         Product product = productRepository.findActiveById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Producto no encontrado"));

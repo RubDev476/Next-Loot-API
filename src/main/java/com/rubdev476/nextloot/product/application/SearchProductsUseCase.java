@@ -4,7 +4,6 @@ import com.rubdev476.nextloot.product.domain.Product;
 import com.rubdev476.nextloot.product.domain.ProductPageResult;
 import com.rubdev476.nextloot.product.domain.ProductRepositoryPort;
 import com.rubdev476.nextloot.product.domain.ProductSearchCriteria;
-import com.rubdev476.nextloot.shared.domain.ForbiddenOperationException;
 import com.rubdev476.nextloot.shared.domain.ResourceNotFoundException;
 import com.rubdev476.nextloot.shared.infrastructure.web.PageResponse;
 import com.rubdev476.nextloot.user.domain.User;
@@ -84,12 +83,11 @@ public class SearchProductsUseCase {
     }
 
     /**
-     * Lists all non-deleted products owned by the authenticated provider, including
+     * Lists all non-deleted products owned by the authenticated user, including
      * {@code AGOTADO} and {@code PROXIMAMENTE} items for inventory management.
      *
      * @param authenticatedUserId UUID of the authenticated user.
-     * @return list of the provider's own listings.
-     * @throws ForbiddenOperationException if the actor does not hold {@code ROLE_PROVEEDOR}.
+     * @return list of the user's own listings.
      */
     @Transactional(readOnly = true)
     public List<ProductView> getOwnProducts(UUID authenticatedUserId) {
@@ -97,9 +95,6 @@ public class SearchProductsUseCase {
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
 
         seller.assertEnabled();
-        if (!seller.isProvider()) {
-            throw new ForbiddenOperationException("Necesitas el rol PROVEEDOR para gestionar tus publicaciones");
-        }
 
         return productRepository.findActiveBySellerId(seller.getId(), true).stream()
                 .map(product -> ProductView.from(product, seller))
