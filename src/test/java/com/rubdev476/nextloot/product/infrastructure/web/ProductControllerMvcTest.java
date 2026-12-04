@@ -11,6 +11,7 @@ import com.rubdev476.nextloot.product.application.SellerSummaryView;
 import com.rubdev476.nextloot.product.application.UpdateProductUseCase;
 import com.rubdev476.nextloot.product.domain.ProductAvailability;
 import com.rubdev476.nextloot.product.domain.ProductCategory;
+import com.rubdev476.nextloot.shared.domain.ConflictException;
 import com.rubdev476.nextloot.shared.domain.CurrentUserProvider;
 import com.rubdev476.nextloot.shared.domain.ForbiddenOperationException;
 import com.rubdev476.nextloot.shared.domain.ResourceNotFoundException;
@@ -217,5 +218,46 @@ class ProductControllerMvcTest {
                 .andExpect(jsonPath("$.data.id").value(productId.toString()))
                 .andExpect(jsonPath("$.data.seller").doesNotExist())
                 .andExpect(jsonPath("$.data.sellerId").doesNotExist());
+    }
+
+    @Test
+    void updateProduct_returns409Conflict_whenOptimisticLockVersionIsStale() throws Exception {
+        UUID productId = UUID.randomUUID();
+        UUID ownerId = UUID.randomUUID();
+        when(currentUserProvider.getCurrentUserId()).thenReturn(ownerId);
+        when(updateProductUseCase.updateDetails(eq(ownerId), eq(productId), any()))
+                .thenThrow(new ConflictException("El producto fue modificado recientemente por otra operación. Recarga e intenta de nuevo"));
+
+        mockMvc.perform(patch("/api/v1/products/{id}", productId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "price": 650.00, "expectedVersion": 0 }
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value(true))
+                .andExpect(jsonPath("$.status").value(409));
+    }
+
+    @Test
+    void createProduct_returns409Conflict_whenIdempotencyKeyReusedWithDifferentPayload() throws Exception {
+        UUID sellerId = UUID.randomUUID();
+        when(currentUserProvider.getCurrentUserId()).thenReturn(sellerId);
+        when(idempotencyService.execute(eq("dup-key-1"), eq(sellerId), any(), any(), eq(CreatedProductView.class), any()))
+                .thenThrow(new ConflictException("La clave Idempotency-Key ya fue utilizada con una solicitud diferente"));
+
+        byte[] pngBytes = new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A};
+        MockMultipartFile image = new MockMultipartFile("image", "gpu.png", "image/png", pngBytes);
+
+        mockMvc.perform(multipart("/api/v1/products")
+                        .file(image)
+                        .header("Idempotency-Key", "dup-key-1")
+                        .param("name", "RTX 4090")
+                        .param("description", "Payload modificado")
+                        .param("price", "1599.00")
+                        .param("location", "CDMX")
+                        .param("category", "TARJETAS_GRAFICAS"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value(true))
+                .andExpect(jsonPath("$.status").value(409));
     }
 }
