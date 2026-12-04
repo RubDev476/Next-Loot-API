@@ -84,20 +84,21 @@ public class SearchProductsUseCase {
 
     /**
      * Lists all non-deleted products owned by the authenticated user, including
-     * {@code AGOTADO} and {@code PROXIMAMENTE} items for inventory management.
+     * {@code AGOTADO} and {@code PROXIMAMENTE} items for inventory management,
+     * omitting the redundant {@code seller} object.
      *
      * @param authenticatedUserId UUID of the authenticated user.
-     * @return list of the user's own listings.
+     * @return list of the user's own listings as {@link OwnProductView}.
      */
     @Transactional(readOnly = true)
-    public List<ProductView> getOwnProducts(UUID authenticatedUserId) {
+    public List<OwnProductView> getOwnProducts(UUID authenticatedUserId) {
         User seller = userRepository.findById(authenticatedUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
 
         seller.assertEnabled();
 
         return productRepository.findActiveBySellerId(seller.getId(), true).stream()
-                .map(product -> ProductView.from(product, seller))
+                .map(OwnProductView::from)
                 .toList();
     }
 

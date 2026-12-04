@@ -111,7 +111,7 @@ class ProductUseCasesTest {
                 .thenReturn("https://images.unsplash.com/gpu");
         when(productRepository.save(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        CreatedProductView created = createProductUseCase.execute(seller.getId(), new CreateProductCommand(
+        OwnProductView created = createProductUseCase.execute(seller.getId(), new CreateProductCommand(
                 "RTX 4080 Super",
                 "Tarjeta nueva sellada en caja original.",
                 new BigDecimal("999.00"),

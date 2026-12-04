@@ -2,9 +2,9 @@ package com.rubdev476.nextloot.product.infrastructure.web;
 
 import com.rubdev476.nextloot.auth.infrastructure.jwt.JwtAuthenticationFilter;
 import com.rubdev476.nextloot.product.application.CreateProductUseCase;
-import com.rubdev476.nextloot.product.application.CreatedProductView;
 import com.rubdev476.nextloot.product.application.DeleteProductUseCase;
 import com.rubdev476.nextloot.product.application.GetProductUseCase;
+import com.rubdev476.nextloot.product.application.OwnProductView;
 import com.rubdev476.nextloot.product.application.ProductView;
 import com.rubdev476.nextloot.product.application.SearchProductsUseCase;
 import com.rubdev476.nextloot.product.application.SellerSummaryView;
@@ -183,13 +183,13 @@ class ProductControllerMvcTest {
         UUID sellerId = UUID.fromString("11111111-1111-4111-8111-111111111101");
         UUID productId = UUID.randomUUID();
         when(currentUserProvider.getCurrentUserId()).thenReturn(sellerId);
-        when(idempotencyService.execute(any(), eq(sellerId), any(), any(), eq(CreatedProductView.class), any()))
+        when(idempotencyService.execute(any(), eq(sellerId), any(), any(), eq(OwnProductView.class), any()))
                 .thenAnswer(inv -> {
-                    Supplier<ResponseEntity<ApiResponse<CreatedProductView>>> supplier = inv.getArgument(5);
+                    Supplier<ResponseEntity<ApiResponse<OwnProductView>>> supplier = inv.getArgument(5);
                     return supplier.get();
                 });
         when(createProductUseCase.execute(eq(sellerId), any()))
-                .thenReturn(new CreatedProductView(
+                .thenReturn(new OwnProductView(
                         productId,
                         "RTX 4080 Super",
                         "Tarjeta nueva sellada",
@@ -242,7 +242,7 @@ class ProductControllerMvcTest {
     void createProduct_returns409Conflict_whenIdempotencyKeyReusedWithDifferentPayload() throws Exception {
         UUID sellerId = UUID.randomUUID();
         when(currentUserProvider.getCurrentUserId()).thenReturn(sellerId);
-        when(idempotencyService.execute(eq("dup-key-1"), eq(sellerId), any(), any(), eq(CreatedProductView.class), any()))
+        when(idempotencyService.execute(eq("dup-key-1"), eq(sellerId), any(), any(), eq(OwnProductView.class), any()))
                 .thenThrow(new ConflictException("La clave Idempotency-Key ya fue utilizada con una solicitud diferente"));
 
         byte[] pngBytes = new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A};
@@ -259,5 +259,57 @@ class ProductControllerMvcTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value(true))
                 .andExpect(jsonPath("$.status").value(409));
+    }
+
+    @Test
+    void ownerProductEndpoints_omitSellerObject_onMeProductsPatchAndPutImage() throws Exception {
+        UUID ownerId = UUID.randomUUID();
+        UUID productId = UUID.randomUUID();
+        OwnProductView ownView = new OwnProductView(
+                productId,
+                "RTX 4080 Super",
+                "Excelente estado",
+                new BigDecimal("950.00"),
+                "CDMX",
+                "https://img/gpu.jpg",
+                ProductCategory.TARJETAS_GRAFICAS,
+                ProductAvailability.DISPONIBLE,
+                1L,
+                Instant.now(),
+                Instant.now()
+        );
+        when(currentUserProvider.getCurrentUserId()).thenReturn(ownerId);
+        when(searchProductsUseCase.getOwnProducts(ownerId)).thenReturn(List.of(ownView));
+        when(updateProductUseCase.updateDetails(eq(ownerId), eq(productId), any())).thenReturn(ownView);
+        when(updateProductUseCase.updateImage(eq(ownerId), eq(productId), any())).thenReturn(ownView);
+
+        // GET /api/v1/users/me/products -> no seller object
+        mockMvc.perform(get("/api/v1/users/me/products"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].id").value(productId.toString()))
+                .andExpect(jsonPath("$.data[0].seller").doesNotExist());
+
+        // PATCH /api/v1/products/{id} -> no seller object
+        mockMvc.perform(patch("/api/v1/products/{id}", productId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "price": 950.00 }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(productId.toString()))
+                .andExpect(jsonPath("$.data.seller").doesNotExist());
+
+        // PUT /api/v1/products/{id}/image -> no seller object
+        byte[] pngBytes = new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A};
+        MockMultipartFile file = new MockMultipartFile("file", "gpu.png", "image/png", pngBytes);
+        mockMvc.perform(multipart("/api/v1/products/{id}/image", productId)
+                        .file(file)
+                        .with(req -> {
+                            req.setMethod("PUT");
+                            return req;
+                        }))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(productId.toString()))
+                .andExpect(jsonPath("$.data.seller").doesNotExist());
     }
 }

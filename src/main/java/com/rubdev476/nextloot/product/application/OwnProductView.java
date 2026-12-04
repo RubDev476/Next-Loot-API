@@ -9,9 +9,11 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Immutable response DTO (Java {@code record}) returned by {@code POST /api/v1/products}.
- * Contains strictly the newly created product's own data without embedding the creator's
- * full seller profile object.
+ * Immutable owner-scoped response DTO (Java {@code record}) returned by seller self-management
+ * endpoints ({@code POST /api/v1/products}, {@code GET /api/v1/users/me/products},
+ * {@code PATCH /api/v1/products/{id}}, and {@code PUT /api/v1/products/{id}/image}).
+ * Contains strictly the product's own data without redundantly embedding the authenticated
+ * owner's {@code seller} profile object.
  *
  * @param id           product public UUID.
  * @param name         listing title.
@@ -21,11 +23,11 @@ import java.util.UUID;
  * @param imageUrl     product image HTTPS URL.
  * @param category     hardware category.
  * @param availability availability state ({@code DISPONIBLE}, {@code AGOTADO}, {@code PROXIMAMENTE}).
- * @param version      initial optimistic locking version number.
+ * @param version      optimistic locking version number.
  * @param createdAt    publication timestamp.
  * @param updatedAt    last modification timestamp.
  */
-public record CreatedProductView(
+public record OwnProductView(
         UUID id,
         String name,
         String description,
@@ -40,13 +42,13 @@ public record CreatedProductView(
 ) {
 
     /**
-     * Static Factory Method projecting a domain {@link Product} into a {@link CreatedProductView}.
+     * Static Factory Method projecting a domain {@link Product} into an {@link OwnProductView}.
      *
-     * @param product newly persisted product domain aggregate.
-     * @return immutable {@link CreatedProductView}.
+     * @param product persisted product domain aggregate.
+     * @return immutable {@link OwnProductView}.
      */
-    public static CreatedProductView from(Product product) {
-        return new CreatedProductView(
+    public static OwnProductView from(Product product) {
+        return new OwnProductView(
                 product.getId(),
                 product.getName(),
                 product.getDescription(),

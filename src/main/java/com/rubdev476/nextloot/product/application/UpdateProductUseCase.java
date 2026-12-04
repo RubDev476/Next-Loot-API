@@ -65,10 +65,10 @@ public class UpdateProductUseCase {
      * @param authenticatedUserId authenticated actor UUID.
      * @param productId           target product UUID.
      * @param command             partial update command.
-     * @return updated {@link ProductView}.
+     * @return updated {@link OwnProductView} without redundant seller details.
      */
     @Transactional
-    public ProductView updateDetails(UUID authenticatedUserId, UUID productId, UpdateProductCommand command) {
+    public OwnProductView updateDetails(UUID authenticatedUserId, UUID productId, UpdateProductCommand command) {
         User actor = requireEnabledProvider(authenticatedUserId);
         Product product = productRepository.findActiveById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Producto no encontrado"));
@@ -102,7 +102,7 @@ public class UpdateProductUseCase {
         log.info("Updated product={} by owner={} (version={})",
                 saved.getId(), actor.getId(), saved.getVersion());
 
-        return ProductView.from(saved, actor);
+        return OwnProductView.from(saved);
     }
 
     /**
@@ -111,10 +111,10 @@ public class UpdateProductUseCase {
      * @param authenticatedUserId authenticated actor UUID.
      * @param productId           target product UUID.
      * @param imageRequest        immutable binary image upload request.
-     * @return updated {@link ProductView}.
+     * @return updated {@link OwnProductView} without redundant seller details.
      */
     @Transactional
-    public ProductView updateImage(UUID authenticatedUserId, UUID productId, ImageUploadRequest imageRequest) {
+    public OwnProductView updateImage(UUID authenticatedUserId, UUID productId, ImageUploadRequest imageRequest) {
         User actor = requireEnabledProvider(authenticatedUserId);
         Product product = productRepository.findActiveById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Producto no encontrado"));
@@ -143,7 +143,7 @@ public class UpdateProductUseCase {
         Product saved = productRepository.save(product);
         log.info("Updated image for product={} by owner={}", saved.getId(), actor.getId());
 
-        return ProductView.from(saved, actor);
+        return OwnProductView.from(saved);
     }
 
     private User requireEnabledProvider(UUID userId) {

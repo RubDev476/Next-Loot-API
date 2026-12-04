@@ -76,7 +76,7 @@ NextLoot-API/
     │       ├── application-prod.yaml       # Perfil producción fail-fast (sin defaults de secretos, Swagger off)
     │       └── db/migration/               # V1 (schema), V2 (seed users), V3 (seed products), V4 (roles + business profile)
     └── test/
-        └── java/com/rubdev476/nextloot/    # 24 suites automatizadas (110 tests, sin dependencia de PostgreSQL externo)
+        └── java/com/rubdev476/nextloot/    # 24 suites automatizadas (111 tests, sin dependencia de PostgreSQL externo)
 ```
 
 ### Patrones de Diseño Documentados
@@ -272,7 +272,7 @@ La suite está diseñada para ejecutarse de forma rápida y **sin depender de un
 docker run --rm -v "${PWD}:/app" -v nextloot_m2_cache:/root/.m2 -w /app maven:3.9-eclipse-temurin-25 mvn test
 ```
 
-### Cobertura de la Suite (**110 tests en 24 suites — 0 errores**)
+### Cobertura de la Suite (**111 tests en 24 suites — 0 errores**)
 
 | Módulo / Grupo de Suites | Tests | Qué valida |
 | --- | :---: | --- |
@@ -280,6 +280,6 @@ docker run --rm -v "${PWD}:/app" -v nextloot_m2_cache:/root/.m2 -w /app maven:3.
 | **Auth, JWT y OAuth 2.0** (7 suites) | 33 | Firma/verificación HS256, bloqueo `alg:none`, secreto <32 bytes, rotación y *Reuse Detection*, logout, extractor Google (`email_verified`), cookie OAuth2 firmada HMAC, handlers success/failure, Strategy + Fallback OAuth2 y MVC de `AuthController` |
 | **Seguridad y Rate Limiting** (2 suites) | 10 | `SecurityMvcTest` (`401`/`200`/`403`, orden `/users/me` vs `/users/{id}`, cabeceras OWASP, `/actuator/prometheus`) y `RateLimitFilterTest` (`429`, cubetas Auth vs API, omisión de `OPTIONS`) |
 | **Users** (3 suites) | 19 | Invariantes de dominio (`User`, `BusinessProfile`), bloqueo de colisión cross-provider, onboarding, actualización de avatar y MVC (`200`/`400`/`404`) |
-| **Products** (3 suites) | 21 | Invariantes de `Product`/`Money`, creación con métricas, Soft Delete, bloqueo BOLA (`403` + auditoría), paginación acotada (`size <= 50`) y conflictos `409` (`@Version` e `Idempotency-Key`) |
+| **Products** (3 suites) | 22 | Invariantes de `Product`/`Money`, creación con métricas, Soft Delete, bloqueo BOLA (`403` + auditoría), paginación acotada (`size <= 50`), omisión de `seller` en endpoints propios y conflictos `409` (`@Version` e `Idempotency-Key`) |
 | **Almacenamiento e Imágenes** (3 suites) | 11 | Validación binaria de Magic Bytes (JPEG/PNG/WebP), límite de 5 MB (`413`), fallback de Unsplash y selección condicional Strategy + Fallback de Cloudinary |
 | **Idempotencia, Observabilidad y Web** (5 suites) | 15 | Deduplicación SHA-256 estilo Stripe (`Idempotency-Key`), `X-Request-Id` en MDC, contadores `BusinessMetrics`, `GlobalExceptionHandler` y `ErrorResponseWriter` |

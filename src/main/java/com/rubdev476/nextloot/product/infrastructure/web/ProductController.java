@@ -2,9 +2,9 @@ package com.rubdev476.nextloot.product.infrastructure.web;
 
 import com.rubdev476.nextloot.product.application.CreateProductCommand;
 import com.rubdev476.nextloot.product.application.CreateProductUseCase;
-import com.rubdev476.nextloot.product.application.CreatedProductView;
 import com.rubdev476.nextloot.product.application.DeleteProductUseCase;
 import com.rubdev476.nextloot.product.application.GetProductUseCase;
+import com.rubdev476.nextloot.product.application.OwnProductView;
 import com.rubdev476.nextloot.product.application.ProductView;
 import com.rubdev476.nextloot.product.application.SearchProductsUseCase;
 import com.rubdev476.nextloot.product.application.UpdateProductUseCase;
@@ -197,19 +197,20 @@ public class ProductController {
 
     /**
      * Lists all non-deleted listings owned by the authenticated provider, including sold
-     * ({@code AGOTADO}) and upcoming ({@code PROXIMAMENTE}) products.
+     * ({@code AGOTADO}) and upcoming ({@code PROXIMAMENTE}) products, without embedding
+     * the redundant {@code seller} profile object.
      *
      * @param request HTTP servlet request.
-     * @return standardized {@link ApiResponse} wrapping the provider's listings.
+     * @return standardized {@link ApiResponse} wrapping the provider's {@link OwnProductView} listings.
      */
     @GetMapping("/users/me/products")
     @Operation(
             summary = "Listar mis publicaciones",
             description = "Devuelve todas las publicaciones no eliminadas del usuario autenticado (incluye AGOTADO y PROXIMAMENTE). Requiere JWT Bearer."
     )
-    public ResponseEntity<ApiResponse<List<ProductView>>> getOwnProducts(HttpServletRequest request) {
+    public ResponseEntity<ApiResponse<List<OwnProductView>>> getOwnProducts(HttpServletRequest request) {
         UUID actorId = currentUserProvider.getCurrentUserId();
-        List<ProductView> products = searchProductsUseCase.getOwnProducts(actorId);
+        List<OwnProductView> products = searchProductsUseCase.getOwnProducts(actorId);
         return ResponseEntity.ok(ApiResponse.ok(
                 "Tus productos fueron obtenidos exitosamente",
                 request.getRequestURI(),
@@ -230,7 +231,7 @@ public class ProductController {
      * @param image          required product photo (JPEG, PNG, or WebP, max 5 MB).
      * @param idempotencyKey optional {@code Idempotency-Key} header preventing duplicate submissions.
      * @param request        HTTP servlet request.
-     * @return HTTP 201 Created wrapping {@link CreatedProductView} (or replayed cached response).
+     * @return HTTP 201 Created wrapping {@link OwnProductView} (or replayed cached response).
      */
     @PostMapping(value = "/products", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(
@@ -246,7 +247,7 @@ public class ProductController {
                     )
             }
     )
-    public ResponseEntity<ApiResponse<CreatedProductView>> createProduct(
+    public ResponseEntity<ApiResponse<OwnProductView>> createProduct(
             @RequestParam("name") String name,
             @RequestParam("description") String description,
             @RequestParam("price") BigDecimal price,
@@ -270,9 +271,9 @@ public class ProductController {
                 actorId,
                 "POST /api/v1/products",
                 canonicalPayload,
-                CreatedProductView.class,
+                OwnProductView.class,
                 () -> {
-                    CreatedProductView created = createProductUseCase.execute(actorId, command);
+                    OwnProductView created = createProductUseCase.execute(actorId, command);
                     return ResponseEntity
                             .status(HttpStatus.CREATED)
                             .body(ApiResponse.created(
@@ -290,21 +291,21 @@ public class ProductController {
      * @param id      product public UUID.
      * @param body    validated partial update payload.
      * @param request HTTP servlet request.
-     * @return HTTP 200 OK wrapping updated {@link ProductView}.
+     * @return HTTP 200 OK wrapping updated {@link OwnProductView}.
      */
     @PatchMapping("/products/{id}")
     @Operation(
             summary = "Editar producto propio (Dueño)",
             description = "Actualiza parcialmente los campos del producto. Valida ownership (BOLA) y concurrencia optimista (@Version). Requiere JWT Bearer."
     )
-    public ResponseEntity<ApiResponse<ProductView>> updateProduct(
+    public ResponseEntity<ApiResponse<OwnProductView>> updateProduct(
             @Parameter(description = "UUID del producto", example = "22222222-2222-4222-8222-222222222201")
             @PathVariable UUID id,
             @Valid @RequestBody UpdateProductRequest body,
             HttpServletRequest request
     ) {
         UUID actorId = currentUserProvider.getCurrentUserId();
-        ProductView updated = updateProductUseCase.updateDetails(actorId, id, body.toCommand());
+        OwnProductView updated = updateProductUseCase.updateDetails(actorId, id, body.toCommand());
         return ResponseEntity.ok(ApiResponse.ok(
                 "Producto actualizado exitosamente",
                 request.getRequestURI(),
@@ -318,14 +319,14 @@ public class ProductController {
      * @param id      product public UUID.
      * @param file    replacement product photo (JPEG, PNG, or WebP, max 5 MB).
      * @param request HTTP servlet request.
-     * @return HTTP 200 OK wrapping updated {@link ProductView}.
+     * @return HTTP 200 OK wrapping updated {@link OwnProductView}.
      */
     @PutMapping(value = "/products/{id}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(
             summary = "Reemplazar imagen del producto (Dueño)",
             description = "Valida ownership (BOLA) y Magic Bytes binarios antes de subir la nueva imagen. Requiere JWT Bearer."
     )
-    public ResponseEntity<ApiResponse<ProductView>> updateProductImage(
+    public ResponseEntity<ApiResponse<OwnProductView>> updateProductImage(
             @Parameter(description = "UUID del producto", example = "22222222-2222-4222-8222-222222222201")
             @PathVariable UUID id,
             @RequestParam("file") MultipartFile file,
@@ -333,7 +334,7 @@ public class ProductController {
     ) {
         UUID actorId = currentUserProvider.getCurrentUserId();
         ImageUploadRequest imageRequest = toImageUploadRequest(file);
-        ProductView updated = updateProductUseCase.updateImage(actorId, id, imageRequest);
+        OwnProductView updated = updateProductUseCase.updateImage(actorId, id, imageRequest);
         return ResponseEntity.ok(ApiResponse.ok(
                 "Imagen del producto actualizada exitosamente",
                 request.getRequestURI(),
